@@ -4,38 +4,11 @@
 #include <stdexcept>
 #include <cassert>
 #include <random>
-#include <bitset>
 #include <algorithm>
 #include <inplace_vector>
 #include <utility>
-// board: (row, col, mines) -> 依赖于：difficulty: enum
-// matrix: -> board
-enum class Difficulty: uint8_t{
-    Easy,
-    Normal,
-    Hard,
-    Custom,
-    Count
-};
-struct Board{
-    uint8_t rows;
-    uint8_t cols;
-    uint16_t mines;
-}; 
-struct Settings{
-    struct Config{
-        Difficulty difficulty: 3;  
-        Board board;  
-    };
-    std::array<Config, static_cast<uint8_t>(Difficulty::Count)> configs{
-        {
-            {Difficulty::Easy, {9, 9, 10}},
-            {Difficulty::Normal, {16, 16, 40}},
-            {Difficulty::Hard, {16, 30, 99}},
-            {Difficulty::Custom, {0, 0, 0}}
-        }
-    }; 
-};
+#include "super_bitset.h"
+#include <bit>
 
 enum class Action : uint8_t {
     LeftClick,
@@ -59,58 +32,122 @@ enum class GameState: uint8_t{
     Count
 };
 
-
-template<std::size_t N, std::size_t Bits>
-class SuperBitSet{
+class Board{
     private:
-        static_assert(Bits > 0 && Bits <= 64);
-        std::bitset<N*Bits> data_;
+        uint8_t cntRows_;
+        uint8_t cntCols_;
+        uint16_t cntMines_;
+        std::vector<bool> mines_;
+        static constexpr auto bits_ = std::bit_width(static_cast<unsigned>(Cellstate::Count) - 1u);
+        SuperBoolVector<bits_> cellStates_;
+        
     public:
-        constexpr std::size_t size() const{
-            return N;
+        explicit Board(uint8_t r, uint8_t c, uint16_t m): cntRows_(r), cntCols_(c),cntMines_(m), mines_(r*c, false), cellStates_(r*c){}
+        uint8_t getRows() const{
+            return cntRows_;
         }
-        uint64_t count (uint64_t value) const{
-            uint64_t cnt = 0;
-            for(std::size_t i=0; i < N; i++){
-                if (test(i, value)) cnt++;
+        uint8_t getCols() const{
+            return cntCols_;
+        }
+        uint16_t getMineCount() const{
+            return std::ranges::count(mines_, true);
+        }
+        uint16_t getRevealedCount() const{
+            return cellStates_.count(static_cast<uint8_t>(Cellstate::Revealed));
+        }
+        uint16_t getFlagCount() const{
+            return cellStates_.count(static_cast<uint8_t>(Cellstate::Flagged));
+        }
+        int16_t getMineCounter() const{
+            return getMineCount() - getFlagCount();
+        }
+        Cellstate getCellstate(uint16_t idx) const{
+            return static_cast<Cellstate>(cellStates_.get(idx));
+        }
+        void setCellstate(uint16_t idx, Cellstate state){
+            cellStates_.set(idx, static_cast<uint8_t>(state));
+        }
+        std::pair<uint8_t, uint8_t> toCoordinate(uint16_t idx) const{
+            return {idx/cntCols_, idx%cntCols_};
+        }
+        uint16_t toIndex(uint8_t row, uint8_t col) const{
+            return row*cntCols_ + col;
+        }
+        void placeMines(){
+            std::random_device rd;
+            std::mt19937 gen(rd());
+            std::uniform_int_distribution<uint16_t> dist(0, cntRows_*cntCols_-1);
+            uint16_t placed = 0;
+            while (placed < cntMines_){
+                auto idx = dist(gen);
+                if (!mines_[idx]){
+                    mines_[idx] = true;
+                    placed++;
+                }
             }
-            return cnt;
         }
-        bool test(uint64_t idx, uint64_t value) const{
-            return get(idx) == value; 
+        void clearMines(){
+            std::ranges::fill(mines_, false);
         }
-        // 除2取余
-        void set(uint64_t idx, uint64_t value){
-            for(std::size_t i=0; i < Bits; i++){
-                data_[idx*Bits+i] = (value >> i) &1;
+        std::pair<uint8_t,
+         std::inplace_vector<uint16_t, 8>> getNeighbors(uint16_t idx) const{
+            const auto [row, col] = toCoordinate(idx);
+            std::inplace_vector<uint16_t, 8> neighbors;
+            uint8_t cntMines = 0;
+            for(auto i = std::max(0, row-1); i <= std::min(cntRows_-1, row+1); i++){
+                for(auto j = std::max(0, col-1); j<= std::min(cntCols_-1, col+1); j++){
+                    if(i == row && j == col) continue;
+                    auto neighbor_idx = toIndex(i, j);
+                    neighbors.push_back(neighbor_idx);
+                    if (isMine(neighbor_idx)) cntMines++;
+                }
             }
-        }
-        uint64_t get(uint64_t idx) const{
-            uint64_t value = 0;
-            for(std::size_t i = 0; i < Bits; i ++){
-                value |= static_cast<uint64_t>(data_[idx*Bits+i]) << i;
-            }
-            return value;
+            return {cntMines, neighbors};
         }
         void reset(){
-            data_.reset();
+            clearMines();
+            cellStates_.reset();
+        }
+        bool isMine(uint16_t idx) const{
+            return mines_[idx];
+        }
+        bool isRevealed(uint16_t idx) const{
+            return cellStates_.test(idx, static_cast<uint8_t>(Cellstate::Revealed));
+        } 
+        bool isFlagged(uint16_t idx) const{
+            return cellStates_.test(idx, static_cast<uint8_t>(Cellstate::Flagged));
         }
 };
 
+
 class Minesweeper{
+    public:
+        enum class Difficulty : uint8_t{
+            Easy,
+            Normal,
+            Hard,
+            Custom,
+            Count
+        };
+
     private:
-        Difficulty difficulty_;
-        Settings settings_;
-        GameState gameState_;
+        struct BoardConfig{
+            uint8_t cntRows_;
+            uint8_t cntCols_;
+            uint16_t cntMines_;
+        };
 
-        static constexpr uint8_t maxRows_ = 50;
-        static constexpr uint8_t maxCols_ = 50;
-        
-        std::bitset<maxRows_*maxCols_> mines_;
-        SuperBitSet<maxRows_*maxCols_, 2> cellStates_;
+        static constexpr std::array<BoardConfig,
+            static_cast<std::size_t>(Difficulty::Custom)> configs_{{
+                {9, 9, 10},
+                {16, 16, 40},
+                {16, 30, 99}
+        }};
 
-        using Transition = std::array<Cellstate, 4>;
-        // Hidden Flagged Questioned Reveled
+        using Transition = std::array<Cellstate,
+            static_cast<std::size_t>(Cellstate::Count)>;
+
+        // Hidden Flagged Questioned Revealed
         static constexpr std::array<Transition, 2> transition_{
             Transition{
                 Cellstate::Revealed,
@@ -126,51 +163,34 @@ class Minesweeper{
             },
         };
 
-        const Board& getBoard() const{
-            return settings_.configs[static_cast<std::size_t>(difficulty_)].board;
-        }
-        Board& getBoard(){
-            return settings_.configs[static_cast<std::size_t>(difficulty_)].board;
-        }
-
-        std::pair<uint8_t, uint8_t> toCoordinate(uint16_t idx) const{
-            const auto b = getBoard();
-            const auto cols = b.cols;
-            return {idx/cols, idx%cols};
-        }
-        uint16_t toIndex(uint8_t row, uint8_t col) const{
-            const auto cols = getBoard().cols;
-            return row*cols + col;
-        }
+        Difficulty difficulty_;
+        Board board_;
+        GameState gameState_;
 
         const auto& getTransition(Action act) const{
             assert(act != Action::Count && act != Action::MiddleClick);
             return transition_[static_cast<std::size_t>(act)];
-        }  
+        }
 
-        void placeMines(uint16_t cells, uint16_t mines){
-            std::random_device rd;
-            std::mt19937 gen(rd());
-            std::uniform_int_distribution<uint16_t> dist(0, cells-1);
-            while (mines_.count() < mines){
-                this->mines_.set(dist(gen));
-            }
-        }
-        void clearMines(){
-            mines_.reset();
-        }
         void setGameState(GameState state){
             gameState_ = state;
         }
+
+        Minesweeper(Difficulty d, const BoardConfig& config)
+            : difficulty_(d),
+              board_(config.cntRows_, config.cntCols_, config.cntMines_),
+              gameState_(GameState::Ready)
+        {}
+
         void chord(uint16_t idx){
-            if(!isRevealed(idx)) return;
-            const auto [cntMines, neighbors] = getNeighbors(idx);
+            if(!board_.isRevealed(idx)) return;
+            const auto [cntMines, neighbors] = board_.getNeighbors(idx);
             uint8_t cntFlags = 0;
             bool failure = false;
             for(auto neighbor : neighbors){
-                if(isFlagged(neighbor)){
+                if(board_.isFlagged(neighbor)){
                     cntFlags++;
-                    if(!isMine(neighbor)) failure = true;
+                    if(!board_.isMine(neighbor)) failure = true;
                 }
             }
             if(cntMines && cntMines == cntFlags){
@@ -184,108 +204,69 @@ class Minesweeper{
             }
         }
         void revealCell(uint16_t idx){
-            if(isRevealed(idx) || isFlagged(idx)) return;
-            cellStates_.set(idx, static_cast<uint8_t>(Cellstate::Revealed));
-            const auto [cntMines, neighbors] = getNeighbors(idx);
+            if(board_.isRevealed(idx) || board_.isFlagged(idx)) return;
+            board_.setCellstate(idx, Cellstate::Revealed);
+            const auto [cntMines, neighbors] = board_.getNeighbors(idx);
             if (cntMines) return;
             for (auto neighbor: neighbors) {
                 revealCell(neighbor);
             }
         }
+
     public:
-        explicit Minesweeper(Difficulty d): difficulty_(d){
-            assert(d != Difficulty::Count && d != Difficulty::Custom);
-            setGameState(GameState::Ready);
-        }
-        Minesweeper(Difficulty d, uint8_t r, uint8_t c, uint16_t m): difficulty_(d){
-            assert(d == Difficulty::Custom);
-            // TODO: Need add rollback to 50 machanism in GUI
-            assert(r < 51 && c < 51);
-            if (r < 1 || c < 1 || m < 1) throw std::invalid_argument("Invalid custom parameters!");
-            else if (static_cast<uint16_t>(r)*c < m + 10u) throw std::invalid_argument("Too many mines exist!");
-            auto& b = getBoard();
-            b.rows = r;
-            b.cols = c;
-            b.mines = m;
-            setGameState(GameState::Ready);
-        }
+        explicit Minesweeper(Difficulty d)
+            : Minesweeper(d, configs_.at(static_cast<std::size_t>(d)))
+        {}
+
+        explicit Minesweeper(uint8_t r, uint8_t c, uint16_t m)
+            : difficulty_(Difficulty::Custom),
+            board_(r, c, m),
+            gameState_(GameState::Ready)
+        {}
+
         void start(){
-            const Board& b = getBoard();
-            cellStates_.reset();
-            clearMines();
-            placeMines(b.rows*b.cols, b.mines);
+            board_.reset();
+            board_.placeMines();
             setGameState(GameState::Active);
         }
         GameState getGameState() const{
             return gameState_;
         }
         Cellstate currentCellState(uint16_t idx) const{
-            return static_cast<Cellstate>(cellStates_.get(idx));
+            return board_.getCellstate(idx);
         }
         Cellstate nextCellState(uint16_t idx, Action act) const{
             auto& transition = getTransition(act);
-            auto current = cellStates_.get(idx);
-            Cellstate next = transition[current];
+            auto current = currentCellState(idx);
+            Cellstate next = transition[static_cast<uint8_t>(current)];
             return next;
         }
         void click(uint16_t idx, Action act){
-            const auto& b = getBoard();
-            assert(idx < b.rows*b.cols);
+            assert(idx < board_.getRows()*board_.getCols());
             assert(act != Action::Count);
             if (getGameState() !=GameState::Active) return;
-            if (act == Action::MiddleClick) chord(idx);
+            if (act == Action::MiddleClick)  chord(idx);
             else{
                 auto nextState = nextCellState(idx, act);
                 if(nextState == Cellstate::Revealed){
-                    if (isMine(idx)) {
+                    if (board_.isMine(idx)) {
                         setGameState(GameState::Lost);
                         return;
                     }
                     revealCell(idx);
                 }else {
-                    cellStates_.set(idx, static_cast<uint8_t>(nextState));
+                    board_.setCellstate(idx, nextState);
                 }
             }
             if (isWon()) setGameState(GameState::Won);
         }
 
-        std::pair<uint8_t,
-         std::inplace_vector<uint16_t, 8>> getNeighbors(uint16_t idx) const{
-            const Board& b = getBoard();
-            auto maxRow = b.rows-1;
-            auto maxCol = b.cols-1;
-            const auto [row, col] = toCoordinate(idx);
-            std::inplace_vector<uint16_t, 8> neighbors;
-            uint8_t cntMines = 0;
-            for(auto i = std::max(0, row-1); i <= std::min(maxRow, row+1); i++){
-                for(auto j = std::max(0, col-1); j<= std::min(maxCol, col+1); j++){
-                    if(i == row && j == col) continue;
-                    auto neighbor_idx = toIndex(i, j);
-                    neighbors.push_back(neighbor_idx);
-                    if (isMine(neighbor_idx)) cntMines++;
-                }
-            }
-            return {cntMines, neighbors};
-        }
+
         bool isWon() const{
-            const auto& b = getBoard();
-            return (mines_.count() + 
-                cellStates_.count(static_cast<uint8_t>(Cellstate::Revealed)))
-                == b.cols*b.rows;
+            const auto& b = board_;
+            return b.getMineCount() + b.getRevealedCount() == b.getRows()*b.getCols();
         }
-        bool isMine(uint16_t idx) const{
-            return mines_.test(idx);
-        }
-        bool isRevealed(uint16_t idx) const{
-            return cellStates_.test(idx, static_cast<uint8_t>(Cellstate::Revealed));
-        } 
-        bool isFlagged(uint16_t idx) const{
-            return cellStates_.test(idx, static_cast<uint8_t>(Cellstate::Flagged));
-        }
-        int16_t getMineCounter() const{
-            const Board& b = getBoard();
-            return b.mines - cellStates_.count(static_cast<uint8_t>(Cellstate::Flagged));
-        }
+
 };
 // 00:hidden 01:revealed 10:flagged 11:question -> 2bit = 1state
 // 2500cells -> 2500state -> 5000bit

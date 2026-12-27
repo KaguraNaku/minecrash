@@ -1,22 +1,26 @@
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <stdint.h>
 #include <cassert>
-#include <bitset>
+#include <vector>
+// #include <bitset>
 
-template<std::size_t N, std::size_t Bits>
-class SuperBitSet{
+template<std::size_t Bits>
+class SuperBoolVector{
     private:
         static_assert(Bits > 0 && Bits <= 64);
-        std::bitset<N*Bits> data_;
+        std::vector<bool> data_;
     public:
-        constexpr std::size_t size() const{
-            return N;
+        explicit SuperBoolVector(std::size_t N): data_(N*Bits, false){}
+        std::size_t size() const{
+            return data_.size()/Bits;
         }
         uint64_t count (uint64_t value) const{
             uint64_t cnt = 0;
-            for(std::size_t i=0; i < N; i++){
+            for(std::size_t i=0; i < size(); i++){
                 if (test(i, value)) cnt++;
             }
             return cnt;
@@ -38,6 +42,6 @@ class SuperBitSet{
             return value;
         }
         void reset(){
-            data_.reset();
+            std::ranges::fill(data_, false);
         }
 };
