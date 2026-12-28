@@ -38,5 +38,27 @@ done
 linuxdeploy-x86_64.AppImage --appdir "$appdir" --plugin qt
 test -x "$appdir/AppRun"
 test -f "$appdir/usr/plugins/platforms/libqxcb.so"
+
+# The desktop entry accepts SVG, but AppImage file managers need a raster icon.
+rsvg-convert -w 256 -h 256 "$appdir/minesweeper.svg" -o "$appdir/minesweeper.png"
+ln -sfn minesweeper.png "$appdir/.DirIcon"
+
+# linuxdeploy normally leaves both libraries to the host. This executable
+# needs newer libstdc++ symbols than the distribution's default GCC provides.
+runtimes=(libstdc++.so.6 libgcc_s.so.1)
+for library in "${runtimes[@]}"; do
+    install -m 755 "$("${CXX:-g++}" -print-file-name="$library")" "$appdir/usr/lib/$library"
+    strip --strip-unneeded "$appdir/usr/lib/$library"
+done
+dependencies=$(ldd "$appdir/usr/bin/minesweeper")
+printf '%s\n' "$dependencies"
+for library in "${runtimes[@]}"; do
+    resolved=$(awk -v lib="$library" '$1 == lib {print $3}' <<< "$dependencies")
+    if [[ ! "$resolved" -ef "$appdir/usr/lib/$library" ]]; then
+        echo "The executable did not resolve the bundled $library." >&2
+        exit 1
+    fi
+done
 appimagetool-x86_64.AppImage --runtime-file "$tools/runtime-x86_64" "$appdir" "$output"
+test -s "$appdir/.DirIcon"
 test -x "$output"

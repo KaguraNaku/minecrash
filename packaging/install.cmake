@@ -3,11 +3,11 @@ include(GNUInstallDirs)
 set(runtime_dir "${CMAKE_INSTALL_BINDIR}")
 if(WIN32)
     set(runtime_dir ".")
-    set(notice_dir "licenses/Qt")
+    set(notice_dir "licenses")
 elseif(APPLE)
-    set(notice_dir "minesweeper.app/Contents/Resources/licenses/Qt")
+    set(notice_dir "minesweeper.app/Contents/Resources/licenses")
 else()
-    set(notice_dir "${CMAKE_INSTALL_DATADIR}/doc/minesweeper/Qt")
+    set(notice_dir "${CMAKE_INSTALL_DATADIR}/doc/minesweeper/licenses")
 endif()
 
 install(TARGETS minesweeper
@@ -17,10 +17,14 @@ install(TARGETS minesweeper
 configure_file("${CMAKE_CURRENT_LIST_DIR}/qt-notice.in" qt-notice.txt @ONLY)
 install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/qt-notice.txt"
-    "${CMAKE_CURRENT_LIST_DIR}/qt-licenses/GPL-3.0-only.txt"
-    "${CMAKE_CURRENT_LIST_DIR}/qt-licenses/LGPL-3.0-only.txt"
+    "${CMAKE_CURRENT_LIST_DIR}/licenses/GPL-3.0-only.txt"
+    "${CMAKE_CURRENT_LIST_DIR}/licenses/LGPL-3.0-only.txt"
     DESTINATION "${notice_dir}"
 )
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    install(FILES "${CMAKE_CURRENT_LIST_DIR}/licenses/GCC-exception-3.1.txt"
+        DESTINATION "${notice_dir}")
+endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     install(FILES "${CMAKE_CURRENT_LIST_DIR}/minesweeper.desktop"

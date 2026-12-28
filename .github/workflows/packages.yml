@@ -58,6 +58,7 @@ jobs:
     timeout-minutes: 25
     env:
       CXX: /usr/local/bin/g++
+      LANG: C.UTF-8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,7 +67,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends cmake ninja-build curl file \
-            desktop-file-utils patchelf squashfs-tools qt6-base-dev qt6-tools-dev \
+            desktop-file-utils librsvg2-bin patchelf squashfs-tools qt6-base-dev qt6-tools-dev \
             qt6-l10n-tools qt6-qpa-plugins qt6-wayland qt6-translations-l10n
       - name: Build the AppImage
         run: |
