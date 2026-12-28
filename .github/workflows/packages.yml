@@ -124,7 +124,9 @@ jobs:
       - name: Build and bundle the app
         run: |
           export CXX="$(brew --prefix gcc)/bin/g++-16"
-          cmake --preset release -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase);$(brew --prefix qttools)"
+          # Qt resolves components relative to Qt6Config.cmake. Homebrew links
+          # both qtbase and qttools into a single shared CMake package tree.
+          cmake --preset release -DCMAKE_PREFIX_PATH="$(brew --prefix)"
           cmake --build --preset release
           bash packaging/macos.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
