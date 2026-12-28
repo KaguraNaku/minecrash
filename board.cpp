@@ -8,14 +8,14 @@
 Board::Board(uint8_t r, uint8_t c, uint16_t m)
     : cntRows_(r), cntCols_(c), cntMines_(m), mines_(std::size_t{r} * c, false),
       cellStates_(mines_.size()) {
-    assert(r > 1 && c > 1 && m > 0 && m < (r - 1) * (c - 1));
+    assert(isValidConfig(r, c, m));
 }
 
 uint8_t Board::getRows() const { return cntRows_; }
 
 uint8_t Board::getCols() const { return cntCols_; }
 
-uint16_t Board::getMineCount() const { return std::ranges::count(mines_, true); }
+uint16_t Board::getMineCount() const { return cntMines_; }
 
 uint16_t Board::getRevealedCount() const { return cntRevealed_; }
 

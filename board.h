@@ -28,6 +28,9 @@ private:
 
 public:
     explicit Board(uint8_t r, uint8_t c, uint16_t m);
+    [[nodiscard]] static constexpr bool isValidConfig(uint8_t r, uint8_t c, uint16_t m) {
+        return r > 1 && c > 1 && m > 0 && m < (r - 1) * (c - 1);
+    }
     [[nodiscard]] uint8_t getRows() const;
     [[nodiscard]] uint8_t getCols() const;
     [[nodiscard]] uint16_t getMineCount() const;
