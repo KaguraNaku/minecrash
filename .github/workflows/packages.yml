@@ -3,6 +3,7 @@ name: Build desktop packages
 on:
   push:
     branches: [main]
+    # Workflow-only updates use Public CI. Rebuild installers manually when needed.
     paths:
       - '**.cpp'
       - '**.h'
@@ -11,9 +12,6 @@ on:
       - 'CMakePresets.json'
       - 'LICENSE'
       - 'packaging/**'
-      - '.github/ci/inspect-package.sh'
-      - '.github/ci/check-packages.rb'
-      - '.github/workflows/packages.yml'
   workflow_dispatch:
 
 permissions:
