@@ -1,31 +1,34 @@
 #pragma once
 
+#include "board.h"
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <ranges>
+#include <utility>
 
-// Board's constructor exposes its precondition only as an assertion. Validate
-// user input before narrowing it or constructing a board, including in Release.
 struct CustomBoard {
     int rows;
     int cols;
     int mines;
 
-    static constexpr int minSide = 2;
-    static constexpr int maxSide = std::numeric_limits<std::uint8_t>::max();
-    static constexpr int minMines = 1;
-
-    static constexpr std::optional<int> maxMines(int rows, int cols) {
-        if (rows < minSide || rows > maxSide || cols < minSide || cols > maxSide)
-            return std::nullopt;
-        const int maximum = (rows - 1) * (cols - 1) - 1;
-        if (maximum < minMines)
-            return std::nullopt;
-        return maximum;
+    [[nodiscard]] constexpr bool valid() const {
+        // QSpinBox values are ints. Reject overflow before converting to Board's types.
+        return std::in_range<uint8_t>(rows) && std::in_range<uint8_t>(cols) &&
+               std::in_range<uint16_t>(mines) &&
+               Board::isValidConfig(static_cast<uint8_t>(rows), static_cast<uint8_t>(cols),
+                                    static_cast<uint16_t>(mines));
     }
 
-    [[nodiscard]] constexpr bool valid() const {
-        const auto maximum = maxMines(rows, cols);
-        return maximum && mines >= minMines && mines <= *maximum;
+    // For fixed dimensions the valid positive mine counts form a prefix.
+    // Query its endpoint for the display without duplicating Board's formula.
+    static constexpr std::optional<int> maxMines(int rows, int cols) {
+        const auto counts = std::views::iota(1, std::numeric_limits<uint16_t>::max() + 1);
+        const auto end = std::ranges::partition_point(
+            counts, [=](int count) { return CustomBoard{rows, cols, count}.valid(); });
+        if (end == counts.begin())
+            return std::nullopt;
+        return *(end - 1);
     }
 };

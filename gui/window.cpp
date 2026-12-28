@@ -6,6 +6,7 @@
 #include <QDialogButtonBox>
 #include <QFontDatabase>
 #include <QFormLayout>
+#include <QGuiApplication>
 #include <QLabel>
 #include <QPushButton>
 #include <QScreen>
@@ -15,6 +16,7 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <limits>
 
 namespace {
 // Space for the header, counters, footer and borders around the playing area.
@@ -99,8 +101,10 @@ QPushButton* button(const QString& text, const QString& name) {
 
 QDialogButtonBox* dialogActions(QDialog& dialog, const QString& accept, bool cancel = false) {
     auto* buttons = new QDialogButtonBox;
-    if (cancel)
-        buttons->addButton(QObject::tr("取消"), QDialogButtonBox::RejectRole);
+    if (cancel) {
+        auto* dismiss = buttons->addButton(Window::tr("Cancel"), QDialogButtonBox::RejectRole);
+        dismiss->setAutoDefault(false);
+    }
     auto* ok = buttons->addButton(QDialogButtonBox::Ok);
     ok->setText(accept);
     ok->setObjectName("accept");
@@ -116,13 +120,13 @@ QSpinBox* addNumber(QFormLayout& form, const QString& label) {
     row->setContentsMargins(0, 0, 0, 0);
     auto* number = new QSpinBox;
     number->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    number->setKeyboardTracking(false);
     number->setAccessibleName(label);
     row->addWidget(number, 1);
     for (int step : {-1, 1}) {
         auto* control = button(step < 0 ? QStringLiteral("−") : QStringLiteral("+"), "step");
         control->setFixedSize(34, 34);
-        control->setAccessibleName((step < 0 ? QObject::tr("减少") : QObject::tr("增加")) + label);
+        control->setAccessibleName(
+            (step < 0 ? Window::tr("Decrease %1") : Window::tr("Increase %1")).arg(label));
         control->setFocusPolicy(Qt::NoFocus);
         control->setAutoRepeat(true);
         control->setAutoDefault(false);
@@ -139,7 +143,7 @@ Window::Window(const Minesweeper& game)
       levels_(new QButtonGroup(this)), dimensions_(new QLabel), remaining_(new QLabel),
       time_(new QLabel), status_(new QLabel), face_(button({}, "face")) {
     setObjectName("window");
-    setWindowTitle(tr("扫雷"));
+    setWindowTitle(QGuiApplication::applicationDisplayName());
     setStyleSheet(QString::fromLatin1(gameStyle));
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -153,7 +157,7 @@ Window::Window(const Minesweeper& game)
     header->addWidget(image(Art::Symbol::Logo, 38));
     auto* brand = new QVBoxLayout;
     brand->setSpacing(0);
-    auto* title = new QLabel(tr("扫雷"));
+    auto* title = new QLabel(windowTitle());
     title->setObjectName("title");
     dimensions_->setObjectName("dimensions");
     brand->addWidget(title);
@@ -166,7 +170,7 @@ Window::Window(const Minesweeper& game)
     auto* tabs = new QHBoxLayout(selector);
     tabs->setContentsMargins(4, 4, 4, 4);
     tabs->setSpacing(2);
-    const QStringList names{tr("初级"), tr("中级"), tr("高级"), tr("自定义")};
+    const QStringList names{tr("Easy"), tr("Normal"), tr("Hard"), tr("Custom")};
     for (int i = 0; i < names.size(); ++i) {
         auto* tab = button(names[i], "level");
         tab->setCheckable(true);
@@ -177,8 +181,8 @@ Window::Window(const Minesweeper& game)
     header->addWidget(selector);
     auto* help = button("?", "help");
     help->setFixedSize(34, 34);
-    help->setToolTip(tr("玩法与快捷键 (F1)"));
-    help->setAccessibleName(tr("玩法与快捷键"));
+    help->setToolTip(tr("How to play and shortcuts (F1)"));
+    help->setAccessibleName(tr("How to play and shortcuts"));
     connect(help, &QPushButton::clicked, this, &Window::showHelp);
     header->addWidget(help);
     layout->addLayout(header);
@@ -194,10 +198,10 @@ Window::Window(const Minesweeper& game)
         value->setObjectName("stat");
         value->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     }
-    remaining_->setToolTip(tr("地雷总数减去已插旗数"));
-    remaining_->setAccessibleName(tr("剩余雷数"));
-    time_->setToolTip(tr("本局用时"));
-    time_->setAccessibleName(tr("用时"));
+    remaining_->setToolTip(tr("Total mines minus flags placed"));
+    remaining_->setAccessibleName(tr("Mines remaining"));
+    time_->setToolTip(tr("Time since the game started"));
+    time_->setAccessibleName(tr("Elapsed time"));
     auto* left = new QHBoxLayout;
     left->addWidget(image(Art::Symbol::Flag, 27));
     left->addWidget(remaining_);
@@ -205,8 +209,8 @@ Window::Window(const Minesweeper& game)
     counters->addLayout(left, 1);
     face_->setFixedSize(52, 52);
     face_->setIconSize(QSize(42, 42));
-    face_->setToolTip(tr("重新开始 (F2)"));
-    face_->setAccessibleName(tr("重新开始"));
+    face_->setToolTip(tr("Restart (F2)"));
+    face_->setAccessibleName(tr("Restart"));
     connect(face_, &QPushButton::clicked, this, &Window::restartRequested);
     counters->addWidget(face_);
     auto* right = new QHBoxLayout;
@@ -226,10 +230,10 @@ Window::Window(const Minesweeper& game)
     auto* footer = new QHBoxLayout;
     status_->setObjectName("status");
     footer->addWidget(status_, 1);
-    auto* again = button(tr("重新开始"), "restart");
+    auto* again = button(tr("Restart"), "restart");
     again->setIcon(Art::icon(Art::Symbol::Restart));
     again->setIconSize(QSize(18, 18));
-    again->setToolTip(tr("重新开始 (F2)"));
+    again->setToolTip(tr("Restart (F2)"));
     connect(again, &QPushButton::clicked, this, &Window::restartRequested);
     footer->addWidget(again);
     layout->addLayout(footer);
@@ -257,7 +261,8 @@ void Window::fitContent() {
         grid.rwidth() += scroll_->verticalScrollBar()->sizeHint().width();
     if (grid.width() > room.width())
         grid.rheight() += scroll_->horizontalScrollBar()->sizeHint().height();
-    content_->setMaximumSize((grid + frameSpace).expandedTo(compactSize));
+    content_->setMaximumSize(
+        (grid + frameSpace).expandedTo(compactSize).expandedTo(content_->minimumSizeHint()));
 }
 
 void Window::showDifficulty(Difficulty difficulty) {
@@ -266,13 +271,14 @@ void Window::showDifficulty(Difficulty difficulty) {
     const auto& board = game_.getBoard();
     const int rows = board.getRows();
     const int cols = board.getCols();
-    dimensions_->setText(tr("%1 × %2  ·  %3 雷").arg(cols).arg(rows).arg(board.getMineCount()));
+    dimensions_->setText(tr("%1 × %2  ·  Mines: %3").arg(cols).arg(rows).arg(board.getMineCount()));
     if (!isMaximized() && !isFullScreen()) {
         const int side = std::max(rows, cols) <= 10 ? 52 : cols <= 16 ? 35 : 32;
         const QRect available = screen()->availableGeometry();
         const QPoint center = frameGeometry().center();
         resize((QSize(cols * side, rows * side) + frameSpace)
                    .expandedTo(compactSize)
+                   .expandedTo(content_->minimumSizeHint())
                    .boundedTo(available.size() - QSize(40, 80)));
         if (isVisible()) {
             auto frame = frameGeometry();
@@ -306,62 +312,66 @@ void Window::chooseDifficulty(int id) {
 
 void Window::chooseCustom() {
     QDialog dialog(this);
-    dialog.setWindowTitle(tr("自定义棋盘"));
+    dialog.setWindowTitle(tr("Custom board"));
     dialog.setMinimumWidth(300);
     auto* form = new QFormLayout(&dialog);
     form->setContentsMargins(20, 20, 20, 20);
     form->setSpacing(12);
     const auto& board = game_.getBoard();
-    auto* rows = addNumber(*form, tr("行数"));
-    auto* cols = addNumber(*form, tr("列数"));
-    auto* mines = addNumber(*form, tr("雷数"));
-    rows->setRange(CustomBoard::minSide, CustomBoard::maxSide);
-    cols->setRange(CustomBoard::minSide, CustomBoard::maxSide);
+    auto* rows = addNumber(*form, tr("Rows"));
+    auto* cols = addNumber(*form, tr("Columns"));
+    auto* mines = addNumber(*form, tr("Mines"));
+    rows->setRange(1, std::numeric_limits<uint8_t>::max());
+    cols->setRange(1, std::numeric_limits<uint8_t>::max());
+    mines->setRange(0, std::numeric_limits<uint16_t>::max());
     rows->setValue(board.getRows());
     cols->setValue(board.getCols());
+    mines->setValue(board.getMineCount());
     auto* limit = new QLabel;
     limit->setObjectName("dimensions");
-    auto* buttons = dialogActions(dialog, tr("开始游戏"), true);
-    const auto adjustLimit = [=] {
-        const auto maximum = CustomBoard::maxMines(rows->value(), cols->value());
-        mines->parentWidget()->setEnabled(maximum.has_value());
-        buttons->button(QDialogButtonBox::Ok)->setEnabled(maximum.has_value());
-        if (maximum) {
-            mines->setSpecialValueText({});
-            mines->setRange(CustomBoard::minMines, *maximum);
-            limit->setText(tr("可设置 %1 至 %2 颗雷。").arg(mines->minimum()).arg(*maximum));
-        } else {
-            mines->setSpecialValueText(tr("不可用"));
-            mines->setRange(0, 0);
-            limit->setText(tr("当前尺寸没有可用的雷数，请增大棋盘。"));
-        }
+    auto* buttons = dialogActions(dialog, tr("Start game"), true);
+    const auto selection = [=] {
+        return CustomBoard{rows->value(), cols->value(), mines->value()};
     };
-    connect(rows, &QSpinBox::valueChanged, &dialog, adjustLimit);
-    connect(cols, &QSpinBox::valueChanged, &dialog, adjustLimit);
-    adjustLimit();
-    mines->setValue(board.getMineCount());
+    const auto updateOptions = [=] {
+        const auto config = selection();
+        const bool valid = config.valid();
+        const auto maximum = CustomBoard::maxMines(config.rows, config.cols);
+        auto* start = buttons->button(QDialogButtonBox::Ok);
+        start->setEnabled(valid);
+        start->setDefault(valid);
+        mines->parentWidget()->setEnabled(maximum.has_value());
+        limit->setStyleSheet(valid ? QString{} : QStringLiteral("color: #ff949e;"));
+        limit->setText(maximum ? tr("Mine count range: 1–%1").arg(*maximum)
+                               : tr("Choose a larger board to place mines."));
+    };
+    for (auto* input : {rows, cols, mines})
+        connect(input, &QSpinBox::valueChanged, &dialog, updateOptions);
+    updateOptions();
     form->addRow(limit);
     form->addRow(buttons);
     if (dialog.exec() == QDialog::Accepted)
-        emit customRequested({rows->value(), cols->value(), mines->value()});
+        emit customRequested(selection());
 }
 
 void Window::showHelp() {
     QDialog dialog(this);
-    dialog.setWindowTitle(tr("玩法与快捷键"));
+    dialog.setWindowTitle(tr("How to play and shortcuts"));
     auto* form = new QFormLayout(&dialog);
     form->setContentsMargins(22, 20, 22, 20);
     form->setSpacing(14);
-    form->addRow(new QLabel(tr("翻开所有安全格就能获胜。\n"
-                               "数字代表相邻八格中的雷数。")));
-    form->addRow(tr("左键 / 空格"), new QLabel(tr("翻开格子")));
-    form->addRow(tr("右键 / F"), new QLabel(tr("插旗 → 问号 → 取消标记")));
-    form->addRow(tr("中键 / 双击 / 回车"), new QLabel(tr("在数字上快速开格")));
-    form->addRow(new QLabel(tr("周围旗数等于数字时会翻开其余相邻格。\n"
-                               "插错旗会踩雷。")));
-    form->addRow(tr("方向键"), new QLabel(tr("移动光标")));
-    form->addRow(tr("笑脸 / F2"), new QLabel(tr("重新开始")));
-    form->addRow(dialogActions(dialog, tr("知道了")));
+    form->addRow(new QLabel(tr("Reveal every safe square to win.\n"
+                               "Each number counts the mines in the eight surrounding squares.")));
+    form->addRow(tr("Left click / Space"), new QLabel(tr("Reveal a square")));
+    form->addRow(tr("Right click / F"), new QLabel(tr("Flag → Question mark → Unmarked")));
+    form->addRow(tr("Middle click / Double click / Enter"),
+                 new QLabel(tr("Clear neighbors of a number")));
+    form->addRow(
+        new QLabel(tr("When nearby flags match the number, clear the remaining neighbors.\n"
+                      "A misplaced flag can make you hit a mine.")));
+    form->addRow(tr("Arrow keys"), new QLabel(tr("Move the cursor")));
+    form->addRow(tr("Smiley / F2"), new QLabel(tr("Restart")));
+    form->addRow(dialogActions(dialog, tr("Got it")));
     dialog.exec();
     field_->setFocus();
 }
@@ -389,12 +399,12 @@ void Window::refresh() {
     updateFace(false);
     if (state == GameState::Won) {
         status_->setStyleSheet("color: #7ae5c6; font-weight: bold;");
-        status_->setText(tr("扫雷成功！所有安全格都已翻开。"));
+        status_->setText(tr("You won! All safe squares are open."));
     } else if (state == GameState::Lost) {
         status_->setStyleSheet("color: #ff949e; font-weight: bold;");
-        status_->setText(tr("踩到雷了！本局结束。"));
+        status_->setText(tr("You hit a mine. Game over!"));
     } else {
         status_->setStyleSheet({});
-        status_->setText(tr("左键翻开   ·   右键标记   ·   中键快开"));
+        status_->setText(tr("Left to reveal   ·   Right to mark   ·   Middle to clear"));
     }
 }
