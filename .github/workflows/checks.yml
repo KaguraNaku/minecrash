@@ -18,6 +18,7 @@ concurrency:
 jobs:
   checks:
     name: Public checks
+    if: github.event.repository.private == false
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
@@ -33,6 +34,7 @@ jobs:
         run: |
           git diff --check "$BASE...HEAD"
           ruby .github/ci/check-sources.rb
+          ruby -c .github/ci/check-packages.rb
 
       - name: Install the compiler and read-only checks
         run: |
@@ -42,10 +44,10 @@ jobs:
 
       - name: Check packaging scripts and formatting of changed sources
         run: |
-          for script in packaging/*.sh packaging/arch/PKGBUILD; do
+          for script in .github/ci/*.sh packaging/*.sh packaging/arch/PKGBUILD; do
             bash -n "$script"
           done
-          shellcheck --severity=warning packaging/*.sh
+          shellcheck --severity=warning .github/ci/*.sh packaging/*.sh
           git diff --name-only --diff-filter=ACMR -z "$BASE...HEAD" -- '*.cpp' '*.h' |
             xargs -0 -r clang-format-22 --dry-run --Werror --style=file:.github/ci/clang-format --
 
@@ -66,3 +68,5 @@ jobs:
             --checks='-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,bugprone-use-after-move,bugprone-dangling-handle,performance-move-const-arg' \
             --warnings-as-errors='*' --quiet
           git diff --exit-code HEAD
+          digest=$(git ls-files -s -z -- . ':!.github/**' ':!tests/**' | sha256sum)
+          echo "Source tree SHA-256: ${digest%% *}" >> "$GITHUB_STEP_SUMMARY"

@@ -11,6 +11,8 @@ on:
       - 'CMakePresets.json'
       - 'LICENSE'
       - 'packaging/**'
+      - '.github/ci/inspect-package.sh'
+      - '.github/ci/check-packages.rb'
       - '.github/workflows/packages.yml'
   workflow_dispatch:
 
@@ -45,6 +47,7 @@ jobs:
           mkdir -p dist
           docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/dist" -w /src \
             ${{ matrix.image }} bash packaging/deb.sh ${{ matrix.revision }}
+          bash .github/ci/inspect-package.sh deb ${{ matrix.revision }}
       - name: Resolve runtime dependencies in clean images
         run: |
           images=(${{ matrix.image }})
@@ -89,6 +92,7 @@ jobs:
           grep -F '/usr/bin/minecrash' package-files
           grep -F '/usr/share/applications/minecrash.desktop' package-files
           grep -F '/usr/share/icons/hicolor/scalable/apps/minecrash.svg' package-files
+          bash .github/ci/inspect-package.sh arch
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -121,6 +125,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash packaging/appimage.sh
+      - name: Inspect the AppImage runtime and bundled application
+        run: bash .github/ci/inspect-package.sh appimage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -153,6 +159,7 @@ jobs:
           cmake --preset release
           cmake --build --preset release
           bash packaging/windows.sh
+          bash .github/ci/inspect-package.sh windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
@@ -177,8 +184,33 @@ jobs:
           cmake --preset release -DCMAKE_PREFIX_PATH="$(brew --prefix)"
           cmake --build --preset release
           bash packaging/macos.sh
+          bash .github/ci/inspect-package.sh macos
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
           path: dist/*.dmg
           if-no-files-found: error
+
+  manifest:
+    name: Verify all six packages
+    needs: [deb, arch, appimage, windows, macos]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the artifact set and record candidate hashes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" |
+            ruby .github/ci/check-packages.rb > "$RUNNER_TEMP/manifest.md"
+          cat "$RUNNER_TEMP/manifest.md" >> "$GITHUB_STEP_SUMMARY"
+          digest=$(git ls-files -s -z -- . ':!.github/**' ':!tests/**' | sha256sum)
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo "Source tree SHA-256: ${digest%% *}" >> "$GITHUB_STEP_SUMMARY"
