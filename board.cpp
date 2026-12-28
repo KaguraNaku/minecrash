@@ -5,6 +5,53 @@
 #include <random>
 #include <utility>
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <bcrypt.h>
+#include <stdexcept>
+#include <string>
+#elif defined(__APPLE__)
+#include <stdlib.h>
+#elif defined(__linux__)
+#include <cerrno>
+#include <sys/random.h>
+#include <system_error>
+#endif
+
+namespace {
+#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+class SystemRandom {
+public:
+    using result_type = uint32_t;
+    static constexpr result_type min() { return 0; }
+    static constexpr result_type max() { return UINT32_MAX; }
+
+    result_type operator()() const {
+#if defined(_WIN32)
+        result_type value;
+        const NTSTATUS status = ::BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(&value),
+                                                  sizeof(value), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+        if (!BCRYPT_SUCCESS(status))
+            throw std::runtime_error("BCryptGenRandom failed, NTSTATUS " + std::to_string(status));
+        return value;
+#elif defined(__APPLE__)
+        return ::arc4random();
+#else
+        result_type value;
+        if (::getentropy(&value, sizeof(value)) != 0)
+            throw std::system_error(errno, std::generic_category(), "getentropy");
+        return value;
+#endif
+    }
+};
+#else
+using SystemRandom = std::random_device;
+#endif
+} // namespace
+
 Board::Board(uint8_t r, uint8_t c, uint16_t m)
     : cntRows_(r), cntCols_(c), cntMines_(m), mines_(std::size_t{r} * c, false),
       cellStates_(mines_.size()) {
@@ -51,16 +98,17 @@ std::pair<uint8_t, uint8_t> Board::toCoordinate(uint16_t idx) const {
 uint16_t Board::toIndex(uint8_t row, uint8_t col) const { return row * cntCols_ + col; }
 
 void Board::placeMines() {
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<uint16_t> dist(0, cntRows_ * cntCols_ - 1);
-    uint16_t placed = 0;
-    while (placed < cntMines_) {
-        auto idx = dist(gen);
-        if (!mines_[idx]) {
-            mines_[idx] = true;
-            placed++;
-        }
+    SystemRandom random;
+    const auto cells = mines_.size();
+    const bool sampleMines = cntMines_ <= cells / 2;
+    const auto count = sampleMines ? cntMines_ : cells - cntMines_;
+    std::ranges::fill(mines_, !sampleMines);
+
+    // Floyd's algorithm: on a collision, select the newly added index instead.
+    for (auto i = cells - count; i < cells; ++i) {
+        const auto candidate = std::uniform_int_distribution<std::size_t>(0, i)(random);
+        const auto selected = mines_[candidate] == sampleMines ? i : candidate;
+        mines_[selected] = sampleMines;
     }
 }
 

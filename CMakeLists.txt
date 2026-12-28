@@ -17,6 +17,9 @@ qt_add_executable(minesweeper WIN32 MACOSX_BUNDLE
 )
 target_include_directories(minesweeper PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(minesweeper PRIVATE Qt6::Widgets)
+if(WIN32)
+    target_link_libraries(minesweeper PRIVATE bcrypt)
+endif()
 qt_add_translations(minesweeper
     TS_FILES
         translations/minesweeper_zh_CN.ts
