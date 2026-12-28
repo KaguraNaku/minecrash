@@ -67,6 +67,12 @@ uint8_t Board::getCols() const { return cntCols_; }
 
 uint16_t Board::getMineCount() const { return cntMines_; }
 
+std::inplace_vector<uint16_t, 8> Board::getDetonatedMines(uint16_t idx) const {
+    auto [cntMines, neighbors] = getNeighbors(idx);
+    std::erase_if(neighbors, [this](uint16_t i) { return !isMine(i) || isFlagged(i); });
+    return neighbors;
+}
+
 uint16_t Board::getRevealedCount() const { return cntRevealed_; }
 
 uint16_t Board::getFlagCount() const { return cntFlags_; }

@@ -34,6 +34,7 @@ public:
     [[nodiscard]] uint8_t getRows() const;
     [[nodiscard]] uint8_t getCols() const;
     [[nodiscard]] uint16_t getMineCount() const;
+    [[nodiscard]] std::inplace_vector<uint16_t, 8> getDetonatedMines(uint16_t idx) const;
     [[nodiscard]] uint16_t getRevealedCount() const;
     [[nodiscard]] uint16_t getFlagCount() const;
     [[nodiscard]] int getMineCounter() const;
