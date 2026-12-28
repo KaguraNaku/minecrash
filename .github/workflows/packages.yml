@@ -113,11 +113,14 @@ jobs:
           apt-get install -y --no-install-recommends cmake ninja-build curl file \
             desktop-file-utils librsvg2-bin patchelf squashfs-tools qt6-base-dev qt6-tools-dev \
             qt6-l10n-tools qt6-qpa-plugins qt6-wayland qt6-translations-l10n
-      - name: Build the AppImage
+      - name: Build the game
         run: |
           cmake --preset release
           cmake --build --preset release
-          bash packaging/appimage.sh
+      - name: Package the AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash packaging/appimage.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false

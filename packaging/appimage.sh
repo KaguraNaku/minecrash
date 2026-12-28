@@ -10,8 +10,13 @@ DESTDIR="$appdir" cmake --install build/release --prefix /usr --strip
 # Pin both the release asset and its contents, including the embedded runtime.
 fetch_asset() {
     local repo=$1 asset=$2 file=$3 checksum=$4
+    local headers=(--header 'Accept: application/octet-stream')
+    if [[ -n "${GH_TOKEN:-}" ]]; then
+        headers+=(--header "Authorization: Bearer $GH_TOKEN")
+    fi
+    printf 'Downloading %s from %s\n' "$file" "$repo"
     curl --fail --silent --show-error --location --retry 3 \
-        --header 'Accept: application/octet-stream' \
+        "${headers[@]}" \
         "https://api.github.com/repos/$repo/releases/assets/$asset" -o "$tools/$file"
     printf '%s  %s\n' "$checksum" "$tools/$file" | sha256sum --check -
     chmod +x "$tools/$file"
@@ -24,6 +29,7 @@ fetch_asset AppImage/appimagetool 715388534 appimagetool-x86_64.AppImage \
     e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03
 fetch_asset AppImage/type2-runtime 657374641 runtime-x86_64 \
     617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46
+unset GH_TOKEN
 
 export APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64
 export PATH="$tools:$PATH"

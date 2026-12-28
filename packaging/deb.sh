@@ -4,7 +4,7 @@ set -euo pipefail
 # Build inside the target distribution so dpkg-shlibdeps sees its own Qt and GCC.
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends cmake g++-16 ninja-build dpkg-dev \
+apt-get install -y --no-install-recommends cmake g++-16 ninja-build dpkg-dev file \
     qt6-base-dev qt6-tools-dev qt6-l10n-tools
 export CXX=g++-16
 cmake --preset release -B /tmp/build -DMINECRASH_NATIVE_PACKAGE=ON
