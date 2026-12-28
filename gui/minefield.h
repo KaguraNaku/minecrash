@@ -1,0 +1,43 @@
+#pragma once
+
+#include "minesweeper.h"
+#include <QWidget>
+
+class Minefield : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit Minefield(const Minesweeper& game);
+    void reset();
+
+signals:
+    void activated(uint16_t index, Action action);
+    void pressing(bool down);
+    void cursorMoved(QPoint center);
+
+protected:
+    void paintEvent(QPaintEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void focusInEvent(QFocusEvent* event) override;
+    void focusOutEvent(QFocusEvent* event) override;
+
+private:
+    [[nodiscard]] int cellSize() const;
+    [[nodiscard]] QPoint origin() const;
+    [[nodiscard]] QRect cellRect(int index) const;
+    [[nodiscard]] int indexAt(QPoint point) const;
+    void cancelPress();
+    void drawCell(QPainter& p, uint16_t index, const QRect& cell, bool down) const;
+
+    const Minesweeper& game_;
+    int hover_ = -1;
+    int pressed_ = -1;
+    Action action_ = Action::LeftClick;
+    int cursor_ = 0;
+    bool keyboard_ = false;
+};

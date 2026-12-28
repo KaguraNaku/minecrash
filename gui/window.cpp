@@ -1,0 +1,400 @@
+#include "window.h"
+#include "art.h"
+#include "minefield.h"
+#include <QButtonGroup>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFontDatabase>
+#include <QFormLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QShortcut>
+#include <QSpinBox>
+#include <QVBoxLayout>
+#include <algorithm>
+
+namespace {
+// Space for the header, counters, footer and borders around the playing area.
+constexpr QSize frameSpace(62, 224);
+constexpr QSize compactSize(458, 380);
+
+constexpr auto gameStyle = R"(
+    QWidget {
+        color: #edf3ff;
+        font-size: 14px;
+    }
+    QWidget#window, QDialog { background: #111a2d; }
+    QLabel#title { font-size: 23px; font-weight: 800; }
+    QLabel#dimensions { color: #9faec8; font-size: 12px; }
+    QFrame#levels, QFrame#panel {
+        background: #1b2942;
+        border: 1px solid #2d4060;
+        border-radius: 12px;
+    }
+    QFrame#panel { border-radius: 18px; }
+    QScrollArea, QScrollArea > QWidget > QWidget {
+        border: none;
+        background: transparent;
+    }
+    QScrollArea::corner { background: #1b2942; }
+    QScrollBar { background: #152137; border: none; border-radius: 5px; }
+    QScrollBar:vertical { width: 10px; }
+    QScrollBar:horizontal { height: 10px; }
+    QScrollBar::handle { background: #526c99; border-radius: 5px; }
+    QScrollBar::handle:vertical { min-height: 30px; }
+    QScrollBar::handle:horizontal { min-width: 30px; }
+    QScrollBar::handle:hover { background: #7696cb; }
+    QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
+    QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+    QPushButton {
+        background: #243550;
+        color: #cbdaef;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-weight: 600;
+    }
+    QPushButton#level { background: transparent; padding: 5px 10px; }
+    QPushButton#step { padding: 0; font-size: 18px; }
+    QPushButton#help { border-radius: 17px; padding: 0; font-size: 18px; }
+    QPushButton#face { background: transparent; border-radius: 25px; padding: 0; }
+    QPushButton:hover, QPushButton#level:hover, QPushButton#face:hover {
+        background: #304663;
+        color: white;
+    }
+    QPushButton:pressed, QPushButton#face:pressed { background: #152136; }
+    QPushButton#level:checked, QPushButton#accept { background: #7ae5c6; color: #102738; }
+    QPushButton#accept:hover { background: #a2f5dd; }
+    QPushButton#accept:disabled, QPushButton#step:disabled { background: #202e49; color: #7488a9; }
+    QSpinBox:disabled { color: #7488a9; }
+    QPushButton:focus, QPushButton#level:focus, QPushButton#face:focus { border: 1px solid #ffdf82; }
+    QLabel#stat { font-size: 25px; font-weight: bold; }
+    QLabel#status { color: #abbdd9; font-size: 13px; }
+    QSpinBox {
+        border: 1px solid #425675;
+        background: #202e49;
+        padding: 6px;
+        border-radius: 6px;
+        selection-background-color: #42618e;
+    }
+    QSpinBox:focus { border-color: #7ae5c6; }
+    QToolTip { background: #293b59; color: white; border: 1px solid #52668b; padding: 4px; }
+)";
+
+QLabel* image(Art::Symbol symbol, int side) {
+    auto* label = new QLabel;
+    label->setPixmap(Art::icon(symbol).pixmap(QSize(side, side)));
+    return label;
+}
+
+QPushButton* button(const QString& text, const QString& name) {
+    auto* result = new QPushButton(text);
+    result->setObjectName(name);
+    result->setCursor(Qt::PointingHandCursor);
+    return result;
+}
+
+QDialogButtonBox* dialogActions(QDialog& dialog, const QString& accept, bool cancel = false) {
+    auto* buttons = new QDialogButtonBox;
+    if (cancel)
+        buttons->addButton(QObject::tr("取消"), QDialogButtonBox::RejectRole);
+    auto* ok = buttons->addButton(QDialogButtonBox::Ok);
+    ok->setText(accept);
+    ok->setObjectName("accept");
+    ok->setDefault(true);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    return buttons;
+}
+
+QSpinBox* addNumber(QFormLayout& form, const QString& label) {
+    auto* controls = new QWidget;
+    auto* row = new QHBoxLayout(controls);
+    row->setContentsMargins(0, 0, 0, 0);
+    auto* number = new QSpinBox;
+    number->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    number->setKeyboardTracking(false);
+    number->setAccessibleName(label);
+    row->addWidget(number, 1);
+    for (int step : {-1, 1}) {
+        auto* control = button(step < 0 ? QStringLiteral("−") : QStringLiteral("+"), "step");
+        control->setFixedSize(34, 34);
+        control->setAccessibleName((step < 0 ? QObject::tr("减少") : QObject::tr("增加")) + label);
+        control->setFocusPolicy(Qt::NoFocus);
+        control->setAutoRepeat(true);
+        control->setAutoDefault(false);
+        QObject::connect(control, &QPushButton::clicked, number, [=] { number->stepBy(step); });
+        row->addWidget(control);
+    }
+    form.addRow(label, controls);
+    return number;
+}
+} // namespace
+
+Window::Window(const Minesweeper& game)
+    : game_(game), content_(new QWidget), field_(new Minefield(game)), scroll_(new QScrollArea),
+      levels_(new QButtonGroup(this)), dimensions_(new QLabel), remaining_(new QLabel),
+      time_(new QLabel), status_(new QLabel), face_(button({}, "face")) {
+    setObjectName("window");
+    setWindowTitle(tr("扫雷"));
+    setStyleSheet(QString::fromLatin1(gameStyle));
+    auto* outer = new QHBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->addWidget(content_);
+    auto* layout = new QVBoxLayout(content_);
+    layout->setContentsMargins(20, 16, 20, 14);
+    layout->setSpacing(14);
+
+    auto* header = new QHBoxLayout;
+    header->setSpacing(10);
+    header->addWidget(image(Art::Symbol::Logo, 38));
+    auto* brand = new QVBoxLayout;
+    brand->setSpacing(0);
+    auto* title = new QLabel(tr("扫雷"));
+    title->setObjectName("title");
+    dimensions_->setObjectName("dimensions");
+    brand->addWidget(title);
+    brand->addWidget(dimensions_);
+    header->addLayout(brand);
+    header->addStretch();
+
+    auto* selector = new QFrame;
+    selector->setObjectName("levels");
+    auto* tabs = new QHBoxLayout(selector);
+    tabs->setContentsMargins(4, 4, 4, 4);
+    tabs->setSpacing(2);
+    const QStringList names{tr("初级"), tr("中级"), tr("高级"), tr("自定义")};
+    for (int i = 0; i < names.size(); ++i) {
+        auto* tab = button(names[i], "level");
+        tab->setCheckable(true);
+        levels_->addButton(tab, i);
+        tabs->addWidget(tab);
+    }
+    connect(levels_, &QButtonGroup::idClicked, this, &Window::chooseDifficulty);
+    header->addWidget(selector);
+    auto* help = button("?", "help");
+    help->setFixedSize(34, 34);
+    help->setToolTip(tr("玩法与快捷键 (F1)"));
+    help->setAccessibleName(tr("玩法与快捷键"));
+    connect(help, &QPushButton::clicked, this, &Window::showHelp);
+    header->addWidget(help);
+    layout->addLayout(header);
+
+    auto* panel = new QFrame;
+    panel->setObjectName("panel");
+    auto* play = new QVBoxLayout(panel);
+    play->setContentsMargins(10, 6, 10, 10);
+    play->setSpacing(6);
+    auto* counters = new QHBoxLayout;
+    counters->setContentsMargins(8, 0, 8, 0);
+    for (auto* value : {remaining_, time_}) {
+        value->setObjectName("stat");
+        value->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    }
+    remaining_->setToolTip(tr("地雷总数减去已插旗数"));
+    remaining_->setAccessibleName(tr("剩余雷数"));
+    time_->setToolTip(tr("本局用时"));
+    time_->setAccessibleName(tr("用时"));
+    auto* left = new QHBoxLayout;
+    left->addWidget(image(Art::Symbol::Flag, 27));
+    left->addWidget(remaining_);
+    left->addStretch();
+    counters->addLayout(left, 1);
+    face_->setFixedSize(52, 52);
+    face_->setIconSize(QSize(42, 42));
+    face_->setToolTip(tr("重新开始 (F2)"));
+    face_->setAccessibleName(tr("重新开始"));
+    connect(face_, &QPushButton::clicked, this, &Window::restartRequested);
+    counters->addWidget(face_);
+    auto* right = new QHBoxLayout;
+    right->addStretch();
+    right->addWidget(image(Art::Symbol::Clock, 24));
+    right->addWidget(time_);
+    counters->addLayout(right, 1);
+    play->addLayout(counters);
+    scroll_->setFrameShape(QFrame::NoFrame);
+    scroll_->setFocusPolicy(Qt::NoFocus);
+    scroll_->setWidgetResizable(true);
+    scroll_->setWidget(field_);
+    field_->setAutoFillBackground(false);
+    play->addWidget(scroll_, 1);
+    layout->addWidget(panel, 1);
+
+    auto* footer = new QHBoxLayout;
+    status_->setObjectName("status");
+    footer->addWidget(status_, 1);
+    auto* again = button(tr("重新开始"), "restart");
+    again->setIcon(Art::icon(Art::Symbol::Restart));
+    again->setIconSize(QSize(18, 18));
+    again->setToolTip(tr("重新开始 (F2)"));
+    connect(again, &QPushButton::clicked, this, &Window::restartRequested);
+    footer->addWidget(again);
+    layout->addLayout(footer);
+
+    new QShortcut(QKeySequence(Qt::Key_F1), this, this, &Window::showHelp);
+    new QShortcut(QKeySequence(Qt::Key_F2), this, this, &Window::restartRequested);
+    connect(field_, &Minefield::pressing, this, &Window::updateFace);
+    connect(field_, &Minefield::activated, this, &Window::cellActivated);
+    connect(field_, &Minefield::cursorMoved, this,
+            [this](QPoint center) { scroll_->ensureVisible(center.x(), center.y()); });
+}
+
+void Window::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    fitContent();
+}
+
+void Window::fitContent() {
+    const auto& board = game_.getBoard();
+    const QSize cells(board.getCols(), board.getRows());
+    const QSize room = size() - frameSpace;
+    QSize grid = cells.scaled(room, Qt::KeepAspectRatio).expandedTo(field_->minimumSize());
+    // A scrollbar on one axis should not steal space from an otherwise fitting row or column.
+    if (grid.height() > room.height())
+        grid.rwidth() += scroll_->verticalScrollBar()->sizeHint().width();
+    if (grid.width() > room.width())
+        grid.rheight() += scroll_->horizontalScrollBar()->sizeHint().height();
+    content_->setMaximumSize((grid + frameSpace).expandedTo(compactSize));
+}
+
+void Window::showDifficulty(Difficulty difficulty) {
+    selected_ = difficulty;
+    levels_->button(static_cast<int>(selected_))->setChecked(true);
+    const auto& board = game_.getBoard();
+    const int rows = board.getRows();
+    const int cols = board.getCols();
+    dimensions_->setText(tr("%1 × %2  ·  %3 雷").arg(cols).arg(rows).arg(board.getMineCount()));
+    if (!isMaximized() && !isFullScreen()) {
+        const int side = std::max(rows, cols) <= 10 ? 52 : cols <= 16 ? 35 : 32;
+        const QRect available = screen()->availableGeometry();
+        const QPoint center = frameGeometry().center();
+        resize((QSize(cols * side, rows * side) + frameSpace)
+                   .expandedTo(compactSize)
+                   .boundedTo(available.size() - QSize(40, 80)));
+        if (isVisible()) {
+            auto frame = frameGeometry();
+            frame.moveCenter(center);
+            move(std::max(available.left(),
+                          std::min(frame.left(), available.right() - frame.width() + 1)),
+                 std::max(available.top(),
+                          std::min(frame.top(), available.bottom() - frame.height() + 1)));
+        }
+    }
+    fitContent();
+}
+
+void Window::resetView() {
+    field_->reset();
+    field_->setFocus();
+    scroll_->horizontalScrollBar()->setValue(0);
+    scroll_->verticalScrollBar()->setValue(0);
+    refresh();
+}
+
+void Window::chooseDifficulty(int id) {
+    const auto next = static_cast<Difficulty>(id);
+    if (next == Difficulty::Custom)
+        chooseCustom();
+    else if (next != selected_)
+        emit difficultyRequested(next);
+    levels_->button(static_cast<int>(selected_))->setChecked(true);
+    field_->setFocus();
+}
+
+void Window::chooseCustom() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("自定义棋盘"));
+    dialog.setMinimumWidth(300);
+    auto* form = new QFormLayout(&dialog);
+    form->setContentsMargins(20, 20, 20, 20);
+    form->setSpacing(12);
+    const auto& board = game_.getBoard();
+    auto* rows = addNumber(*form, tr("行数"));
+    auto* cols = addNumber(*form, tr("列数"));
+    auto* mines = addNumber(*form, tr("雷数"));
+    rows->setRange(CustomBoard::minSide, CustomBoard::maxSide);
+    cols->setRange(CustomBoard::minSide, CustomBoard::maxSide);
+    rows->setValue(board.getRows());
+    cols->setValue(board.getCols());
+    auto* limit = new QLabel;
+    limit->setObjectName("dimensions");
+    auto* buttons = dialogActions(dialog, tr("开始游戏"), true);
+    const auto adjustLimit = [=] {
+        const auto maximum = CustomBoard::maxMines(rows->value(), cols->value());
+        mines->parentWidget()->setEnabled(maximum.has_value());
+        buttons->button(QDialogButtonBox::Ok)->setEnabled(maximum.has_value());
+        if (maximum) {
+            mines->setSpecialValueText({});
+            mines->setRange(CustomBoard::minMines, *maximum);
+            limit->setText(tr("可设置 %1 至 %2 颗雷。").arg(mines->minimum()).arg(*maximum));
+        } else {
+            mines->setSpecialValueText(tr("不可用"));
+            mines->setRange(0, 0);
+            limit->setText(tr("当前尺寸没有可用的雷数，请增大棋盘。"));
+        }
+    };
+    connect(rows, &QSpinBox::valueChanged, &dialog, adjustLimit);
+    connect(cols, &QSpinBox::valueChanged, &dialog, adjustLimit);
+    adjustLimit();
+    mines->setValue(board.getMineCount());
+    form->addRow(limit);
+    form->addRow(buttons);
+    if (dialog.exec() == QDialog::Accepted)
+        emit customRequested({rows->value(), cols->value(), mines->value()});
+}
+
+void Window::showHelp() {
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("玩法与快捷键"));
+    auto* form = new QFormLayout(&dialog);
+    form->setContentsMargins(22, 20, 22, 20);
+    form->setSpacing(14);
+    form->addRow(new QLabel(tr("翻开所有安全格就能获胜。\n"
+                               "数字代表相邻八格中的雷数。")));
+    form->addRow(tr("左键 / 空格"), new QLabel(tr("翻开格子")));
+    form->addRow(tr("右键 / F"), new QLabel(tr("插旗 → 问号 → 取消标记")));
+    form->addRow(tr("中键 / 双击 / 回车"), new QLabel(tr("在数字上快速开格")));
+    form->addRow(new QLabel(tr("周围旗数等于数字时会翻开其余相邻格。\n"
+                               "插错旗会踩雷。")));
+    form->addRow(tr("方向键"), new QLabel(tr("移动光标")));
+    form->addRow(tr("笑脸 / F2"), new QLabel(tr("重新开始")));
+    form->addRow(dialogActions(dialog, tr("知道了")));
+    dialog.exec();
+    field_->setFocus();
+}
+
+void Window::updateFace(bool pressing) {
+    Art::Symbol expression = pressing ? Art::Symbol::Surprised : Art::Symbol::Smile;
+    if (game_.getGameState() == GameState::Won)
+        expression = Art::Symbol::Won;
+    if (game_.getGameState() == GameState::Lost)
+        expression = Art::Symbol::Lost;
+    face_->setIcon(Art::icon(expression));
+}
+
+void Window::showTime(qint64 seconds) {
+    time_->setText(QStringLiteral("%1:%2")
+                       .arg(seconds / 60, 2, 10, QChar('0'))
+                       .arg(seconds % 60, 2, 10, QChar('0')));
+}
+
+void Window::refresh() {
+    field_->update();
+    const auto state = game_.getGameState();
+    const int count = game_.getBoard().getMineCounter();
+    remaining_->setText(QStringLiteral("%1").arg(count, 3, 10, QChar('0')));
+    updateFace(false);
+    if (state == GameState::Won) {
+        status_->setStyleSheet("color: #7ae5c6; font-weight: bold;");
+        status_->setText(tr("扫雷成功！所有安全格都已翻开。"));
+    } else if (state == GameState::Lost) {
+        status_->setStyleSheet("color: #ff949e; font-weight: bold;");
+        status_->setText(tr("踩到雷了！本局结束。"));
+    } else {
+        status_->setStyleSheet({});
+        status_->setText(tr("左键翻开   ·   右键标记   ·   中键快开"));
+    }
+}

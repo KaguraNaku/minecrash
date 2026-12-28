@@ -1,0 +1,253 @@
+#include "minefield.h"
+#include "art.h"
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <QPaintEvent>
+#include <QPainter>
+#include <algorithm>
+#include <array>
+
+namespace {
+constexpr int minCellSize = 20;
+const std::array<QColor, 9> digits{Qt::transparent,  QColor(0x78c1ff), QColor(0x78e4b0),
+                                   QColor(0xff838c), QColor(0xb2a1ff), QColor(0xffb163),
+                                   QColor(0x59e6ee), QColor(0xff98d4), QColor(0xf5f7ff)};
+
+void drawCover(QPainter& p, QRectF tile, bool hover, bool down) {
+    const qreal radius = tile.width() * 0.125;
+    const qreal depth = down ? 0 : std::max(1.5, tile.height() * 0.075);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(0x2c416b));
+    p.drawRoundedRect(tile, radius, radius);
+    tile.adjust(0, 0, 0, -depth);
+    QLinearGradient fill(tile.topLeft(), tile.bottomLeft());
+    fill.setColorAt(0, QColor(hover ? 0x759be0 : 0x5877ae));
+    fill.setColorAt(1, QColor(hover ? 0x6186c9 : 0x49669d));
+    p.setPen(QPen(QColor(hover ? 0x9cc5ff : 0x6988bd), 1));
+    p.setBrush(down ? QBrush(QColor(0x354f7c)) : QBrush(fill));
+    p.drawRoundedRect(tile.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+}
+} // namespace
+
+Minefield::Minefield(const Minesweeper& game) : game_(game) {
+    setFocusPolicy(Qt::StrongFocus);
+    setMouseTracking(true);
+    setAccessibleName(tr("扫雷棋盘"));
+    setAccessibleDescription(tr("方向键移动，空格翻开，F 标记，回车快速开格"));
+    reset();
+}
+
+void Minefield::reset() {
+    cancelPress();
+    hover_ = -1;
+    cursor_ = 0;
+    keyboard_ = false;
+    const auto& board = game_.getBoard();
+    setMinimumSize(board.getCols() * minCellSize, board.getRows() * minCellSize);
+    update();
+}
+
+int Minefield::cellSize() const {
+    const auto& board = game_.getBoard();
+    return std::max(1, std::min(width() / board.getCols(), height() / board.getRows()));
+}
+
+QPoint Minefield::origin() const {
+    const auto& board = game_.getBoard();
+    return {(width() - cellSize() * board.getCols()) / 2,
+            (height() - cellSize() * board.getRows()) / 2};
+}
+
+QRect Minefield::cellRect(int index) const {
+    const auto [row, col] = game_.getBoard().toCoordinate(index);
+    const int side = cellSize();
+    return {origin() + QPoint(col * side, row * side), QSize(side, side)};
+}
+
+int Minefield::indexAt(QPoint point) const {
+    const auto& board = game_.getBoard();
+    const QPoint pos = point - origin();
+    const int side = cellSize();
+    if (pos.x() < 0 || pos.y() < 0 || pos.x() >= board.getCols() * side ||
+        pos.y() >= board.getRows() * side)
+        return -1;
+    return board.toIndex(pos.y() / side, pos.x() / side);
+}
+
+void Minefield::paintEvent(QPaintEvent* event) {
+    const auto& board = game_.getBoard();
+    const int side = cellSize();
+    const auto start = origin();
+    const int rows = board.getRows();
+    const int cols = board.getCols();
+    const QRect dirty = event->rect().translated(-start);
+
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    QFont number = font();
+    number.setWeight(QFont::Black);
+    number.setPixelSize(qRound(side * 0.60));
+    p.setFont(number);
+    const bool pressingCell =
+        pressed_ >= 0 && pressed_ == hover_ && game_.getGameState() == GameState::Active;
+    for (int row = std::max(0, dirty.top() / side);
+         row <= std::min(rows - 1, dirty.bottom() / side); ++row) {
+        for (int col = std::max(0, dirty.left() / side);
+             col <= std::min(cols - 1, dirty.right() / side); ++col) {
+            const auto index = board.toIndex(row, col);
+            const bool down = pressingCell && index == pressed_ && action_ == Action::LeftClick;
+            const QRect cell(start + QPoint(col * side, row * side), QSize(side, side));
+            drawCell(p, index, cell, down);
+        }
+    }
+}
+
+void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool down) const {
+    const auto& board = game_.getBoard();
+    const auto state = game_.getGameState();
+    const auto value = board.getCellstate(index);
+    const bool showMine = state == GameState::Lost && board.isMine(index);
+    const bool hover = !keyboard_ && hover_ == index && state == GameState::Active;
+    const QRectF tile = QRectF(cell).adjusted(1, 1, -1, -1);
+    const qreal inset = cell.width() * 0.14;
+    const QRectF icon = QRectF(cell).adjusted(inset, inset, -inset, -inset);
+
+    if (value == Cellstate::Revealed || (showMine && value != Cellstate::Flagged)) {
+        p.setPen(Qt::NoPen);
+        const QColor background = showMine ? QColor(0xff949e) : QColor(hover ? 0x2a405f : 0x202f49);
+        p.setBrush(background);
+        p.drawRoundedRect(QRectF(cell).adjusted(0.5, 0.5, -0.5, -0.5), 2, 2);
+        if (showMine) {
+            Art::draw(p, Art::Symbol::Mine, icon);
+        } else if (const int count = board.getNeighbors(index).first) {
+            p.setPen(digits[count]);
+            p.drawText(cell, Qt::AlignCenter, QString::number(count));
+        }
+    } else {
+        drawCover(p, tile, hover, down);
+        if (value == Cellstate::Flagged) {
+            Art::draw(p, Art::Symbol::Flag, icon.translated(0, -cell.width() * 0.04));
+            if (state == GameState::Lost && !showMine) {
+                p.setPen(QPen(QColor(0xffe4df), cell.width() * 0.075, Qt::SolidLine, Qt::RoundCap));
+                p.drawLine(icon.topLeft(), icon.bottomRight());
+                p.drawLine(icon.topRight(), icon.bottomLeft());
+            }
+        } else if (value == Cellstate::Questioned) {
+            p.setPen(QColor(0xffdf8b));
+            p.drawText(cell.translated(0, -1), Qt::AlignCenter, QStringLiteral("?"));
+        }
+    }
+    if (keyboard_ && hasFocus() && index == cursor_) {
+        p.setPen(QPen(QColor(0xffe680), 2.5));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(tile.adjusted(1, 1, -1, -1), 4, 4);
+    }
+}
+
+void Minefield::mousePressEvent(QMouseEvent* event) {
+    const int index = indexAt(event->pos());
+    if (index < 0)
+        return;
+    if (event->button() == Qt::MiddleButton ||
+        (event->buttons() & Qt::LeftButton && event->buttons() & Qt::RightButton))
+        action_ = Action::MiddleClick;
+    else if (event->button() == Qt::LeftButton)
+        action_ = Action::LeftClick;
+    else if (event->button() == Qt::RightButton)
+        action_ = Action::RightClick;
+    else
+        return;
+    keyboard_ = false;
+    cursor_ = pressed_ = hover_ = index;
+    emit pressing(action_ != Action::RightClick);
+    update();
+}
+
+void Minefield::mouseDoubleClickEvent(QMouseEvent* event) {
+    mousePressEvent(event);
+    if (pressed_ >= 0 && event->button() == Qt::LeftButton)
+        action_ = Action::MiddleClick;
+}
+
+void Minefield::cancelPress() {
+    if (pressed_ >= 0) {
+        pressed_ = -1;
+        emit pressing(false);
+        update();
+    }
+}
+
+void Minefield::mouseReleaseEvent(QMouseEvent* event) {
+    const int index = pressed_;
+    cancelPress();
+    if (index >= 0 && index == indexAt(event->pos()))
+        emit activated(index, action_);
+}
+
+void Minefield::mouseMoveEvent(QMouseEvent* event) {
+    const int index = indexAt(event->pos());
+    if (index == hover_ && !keyboard_)
+        return;
+    if (keyboard_ || pressed_ >= 0) {
+        update();
+    } else {
+        if (hover_ >= 0)
+            update(cellRect(hover_));
+        if (index >= 0)
+            update(cellRect(index));
+    }
+    keyboard_ = false;
+    hover_ = index;
+}
+
+void Minefield::leaveEvent(QEvent*) {
+    hover_ = -1;
+    update();
+}
+
+void Minefield::keyPressEvent(QKeyEvent* event) {
+    const auto& board = game_.getBoard();
+    auto [row, col] = board.toCoordinate(cursor_);
+    switch (event->key()) {
+    case Qt::Key_Left:
+        col = std::max(0, col - 1);
+        break;
+    case Qt::Key_Right:
+        col = std::min(board.getCols() - 1, col + 1);
+        break;
+    case Qt::Key_Up:
+        row = std::max(0, row - 1);
+        break;
+    case Qt::Key_Down:
+        row = std::min(board.getRows() - 1, row + 1);
+        break;
+    case Qt::Key_F:
+    case Qt::Key_Space:
+    case Qt::Key_Enter:
+    case Qt::Key_Return:
+        if (!event->isAutoRepeat()) {
+            const Action action = event->key() == Qt::Key_F       ? Action::RightClick
+                                  : event->key() == Qt::Key_Space ? Action::LeftClick
+                                                                  : Action::MiddleClick;
+            emit activated(cursor_, action);
+        }
+        break;
+    default:
+        QWidget::keyPressEvent(event);
+        return;
+    }
+    keyboard_ = true;
+    cursor_ = board.toIndex(row, col);
+    emit cursorMoved(cellRect(cursor_).center());
+    update();
+}
+
+void Minefield::focusInEvent(QFocusEvent* event) {
+    keyboard_ = event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason;
+    update();
+}
+
+void Minefield::focusOutEvent(QFocusEvent*) {
+    cancelPress();
+    update();
+}
