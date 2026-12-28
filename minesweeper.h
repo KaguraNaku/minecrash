@@ -45,7 +45,8 @@ private:
     Board board_;
     GameState gameState_;
 
-    const Transition& getTransition(Action act) const;
+    [[nodiscard]] const Transition& getTransition(Action act) const;
+    [[nodiscard]] Cellstate nextCellState(uint16_t idx, Action act) const;
 
     void setGameState(GameState state);
 
@@ -60,10 +61,10 @@ public:
     explicit Minesweeper(uint8_t r, uint8_t c, uint16_t m);
 
     void start();
-    GameState getGameState() const;
-    Cellstate currentCellState(uint16_t idx) const;
-    Cellstate nextCellState(uint16_t idx, Action act) const;
+    [[nodiscard]] const Board& getBoard() const;
+    [[nodiscard]] GameState getGameState() const;
+    [[nodiscard]] Cellstate currentCellState(uint16_t idx) const;
     void click(uint16_t idx, Action act);
 
-    bool isWon() const;
+    [[nodiscard]] bool isWon() const;
 };

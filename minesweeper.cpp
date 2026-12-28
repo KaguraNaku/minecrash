@@ -1,9 +1,16 @@
 #include "minesweeper.h"
+#include "board.h"
 #include <cassert>
+#include <utility>
+#include <vector>
 
 const Minesweeper::Transition& Minesweeper::getTransition(Action act) const {
     assert(act != Action::Count && act != Action::MiddleClick);
-    return transition_[static_cast<std::size_t>(act)];
+    return transition_[std::to_underlying(act)];
+}
+
+Cellstate Minesweeper::nextCellState(uint16_t idx, Action act) const {
+    return getTransition(act)[std::to_underlying(currentCellState(idx))];
 }
 
 void Minesweeper::setGameState(GameState state) { gameState_ = state; }
@@ -37,18 +44,27 @@ void Minesweeper::chord(uint16_t idx) {
 }
 
 void Minesweeper::revealCell(uint16_t idx) {
-    if (board_.isRevealed(idx) || board_.isFlagged(idx))
-        return;
-    board_.setCellstate(idx, Cellstate::Revealed);
-    const auto [cntMines, neighbors] = board_.getNeighbors(idx);
-    if (cntMines)
-        return;
-    for (auto neighbor : neighbors) {
-        revealCell(neighbor);
+    std::vector<uint16_t> stack;
+    stack.reserve(8);
+    auto push = [&](uint16_t i) {
+        if (board_.isRevealed(i) || board_.isFlagged(i))
+            return;
+        board_.setCellstate(i, Cellstate::Revealed);
+        stack.push_back(i);
+    };
+    push(idx);
+    while (!stack.empty()) {
+        const auto current = stack.back();
+        stack.pop_back();
+        const auto [cntMines, neighbors] = board_.getNeighbors(current);
+        if (cntMines)
+            continue;
+        for (auto neighbor : neighbors)
+            push(neighbor);
     }
 }
 
-Minesweeper::Minesweeper(Difficulty d) : Minesweeper(d, configs_.at(static_cast<std::size_t>(d))) {}
+Minesweeper::Minesweeper(Difficulty d) : Minesweeper(d, configs_.at(std::to_underlying(d))) {}
 
 Minesweeper::Minesweeper(uint8_t r, uint8_t c, uint16_t m)
     : difficulty_(Difficulty::Custom), board_(r, c, m), gameState_(GameState::Ready) {}
@@ -59,16 +75,11 @@ void Minesweeper::start() {
     setGameState(GameState::Active);
 }
 
+const Board& Minesweeper::getBoard() const { return board_; }
+
 GameState Minesweeper::getGameState() const { return gameState_; }
 
 Cellstate Minesweeper::currentCellState(uint16_t idx) const { return board_.getCellstate(idx); }
-
-Cellstate Minesweeper::nextCellState(uint16_t idx, Action act) const {
-    auto& transition = getTransition(act);
-    auto current = currentCellState(idx);
-    Cellstate next = transition[static_cast<uint8_t>(current)];
-    return next;
-}
 
 void Minesweeper::click(uint16_t idx, Action act) {
     assert(idx < board_.getRows() * board_.getCols());
