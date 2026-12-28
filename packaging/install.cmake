@@ -16,8 +16,9 @@ install(TARGETS minesweeper
 )
 configure_file("${CMAKE_CURRENT_LIST_DIR}/qt-notice.in" qt-notice.txt @ONLY)
 install(FILES
+    "${PROJECT_SOURCE_DIR}/LICENSE"
+    "${CMAKE_CURRENT_LIST_DIR}/minesweeper-notice.txt"
     "${CMAKE_CURRENT_BINARY_DIR}/qt-notice.txt"
-    "${CMAKE_CURRENT_LIST_DIR}/licenses/GPL-3.0-only.txt"
     "${CMAKE_CURRENT_LIST_DIR}/licenses/LGPL-3.0-only.txt"
     DESTINATION "${notice_dir}"
 )

@@ -136,10 +136,10 @@ Guess I’ll put in some overtime and ship it as an extension.
 
 ---
 
-All editing courtesy of Donbas (Dumbass),[^1] my full-time research assistant and part-time artificial intelligence. I was so pleased with the game that I got carried away admiring it, and the README I wrote was all over the place. The edited version still smells a little of AI, but I can live with it. So here it is.
+All editing courtesy of Dumbass,[^1] my full-time research assistant and part-time artificial intelligence. I was so pleased with the game that I got carried away admiring it, and the README I wrote was all over the place. The edited version still smells a little of AI, but I can live with it. So here it is.
 
 ## License
 
-[TBD]
+Minecrash is licensed under the [GNU General Public License, version 3 or later](./LICENSE) (`GPL-3.0-or-later`).
 
 [^1]: Originally named Carl, he was awarded the honorary title of “Dumbass” after failing to prove the Riemann Hypothesis within the allotted time. Having since bet the author that he could prove it before the Year of the Cat, he will have his official name restored in said year.

@@ -9,6 +9,7 @@ on:
       - 'translations/**'
       - 'CMakeLists.txt'
       - 'CMakePresets.json'
+      - 'LICENSE'
       - 'packaging/**'
       - '.github/workflows/packages.yml'
   workflow_dispatch:
