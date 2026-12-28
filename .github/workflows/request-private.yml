@@ -1,0 +1,77 @@
+name: Request private checks
+
+on:
+  workflow_run:
+    workflows: [Public CI]
+    types: [completed]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  dispatch:
+    if: >-
+      github.repository == 'KaguraNaku/minecrash' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/checks.yml' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment:
+      name: private-ci-dispatch
+      deployment: false
+    steps:
+      # Only the default branch defines this job. Never check out the PR or
+      # consume its caches, output variables or artifacts in this environment.
+      - name: Check the current pull request against the completed run
+        id: candidate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_SLUG: ${{ vars.GATE_SLUG }}
+        run: |
+          number=$(jq -er '.workflow_run.pull_requests | select(length == 1) | .[0].number' "$GITHUB_EVENT_PATH")
+          [[ "$number" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$number" > "$RUNNER_TEMP/pr.json"
+          if ! jq -e --slurpfile event "$GITHUB_EVENT_PATH" --arg bot "${GATE_SLUG}[bot]" '
+            $event[0] as $e | $e.workflow_run as $run |
+            .state == "open" and .base.ref == "main" and
+            .head.repo.id == $e.repository.id and .head.sha == $run.head_sha and
+            .base.sha == $run.pull_requests[0].base.sha and
+            (.user.id == $e.repository.owner.id or .user.login == $bot) and
+            ($run.actor.id == $e.repository.owner.id or $run.actor.login == $bot)
+          ' "$RUNNER_TEMP/pr.json" >/dev/null; then
+            echo 'This candidate is stale or requires review by the owner.'
+            exit 0
+          fi
+          jq -r '"number=\(.number)\nhead=\(.head.sha)\nbase=\(.base.sha)"' \
+            "$RUNNER_TEMP/pr.json" >> "$GITHUB_OUTPUT"
+
+      - name: Obtain a short-lived dispatch token
+        if: steps.candidate.outputs.head != ''
+        id: dispatch
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.DISPATCH_CLIENT_ID }}
+          private-key: ${{ secrets.DISPATCH_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ vars.DISPATCH_REPOSITORY }}
+          permission-actions: write
+
+      - name: Request validation of the exact revision
+        if: steps.candidate.outputs.head != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.dispatch.outputs.token }}
+          TARGET: ${{ vars.DISPATCH_REPOSITORY }}
+          PR_NUMBER: ${{ steps.candidate.outputs.number }}
+          PR_HEAD: ${{ steps.candidate.outputs.head }}
+          PR_BASE: ${{ steps.candidate.outputs.base }}
+        run: |
+          [[ -n "$TARGET" ]]
+          jq -n --arg number "$PR_NUMBER" --arg head "$PR_HEAD" --arg base "$PR_BASE" \
+            '{ref: "main", inputs: {number: $number, head: $head, base: $base}}' |
+            gh api --silent --method POST \
+              "repos/$GITHUB_REPOSITORY_OWNER/$TARGET/actions/workflows/mirror.yml/dispatches" --input -
