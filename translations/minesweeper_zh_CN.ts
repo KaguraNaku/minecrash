@@ -107,6 +107,18 @@
         <translation>%1 × %2  ·  %3 雷</translation>
     </message>
     <message>
+        <source>Could not start the game.</source>
+        <translation>无法开始游戏。</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>重试</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>退出</translation>
+    </message>
+    <message>
         <source>Custom board</source>
         <translation>自定义棋盘</translation>
     </message>

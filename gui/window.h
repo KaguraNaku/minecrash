@@ -17,6 +17,7 @@ class Window : public QWidget {
 
 public:
     Window(const Minesweeper& game, const Languages& languages);
+    [[nodiscard]] bool retryStart(const QString& reason);
     void showDifficulty(Minesweeper::Difficulty difficulty);
     void showTime(qint64 seconds);
     void resetView();

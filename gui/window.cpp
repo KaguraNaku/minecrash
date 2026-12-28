@@ -11,6 +11,7 @@
 #include <QGuiApplication>
 #include <QLabel>
 #include <QMenu>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -328,6 +329,18 @@ void Window::fitContent() {
         grid.rheight() += scroll_->horizontalScrollBar()->sizeHint().height();
     content_->setMaximumSize(
         (grid + frameSpace).expandedTo(compactSize).expandedTo(content_->minimumSizeHint()));
+}
+
+bool Window::retryStart(const QString& reason) {
+    QMessageBox dialog(QMessageBox::Critical, windowTitle(), tr("Could not start the game."),
+                       QMessageBox::NoButton, this);
+    dialog.setTextFormat(Qt::PlainText);
+    dialog.setInformativeText(reason);
+    auto* retry = dialog.addButton(tr("Retry"), QMessageBox::AcceptRole);
+    dialog.addButton(tr("Quit"), QMessageBox::RejectRole);
+    dialog.setDefaultButton(retry);
+    dialog.exec();
+    return dialog.clickedButton() == retry;
 }
 
 void Window::showDifficulty(Difficulty difficulty) {

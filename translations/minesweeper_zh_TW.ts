@@ -107,6 +107,18 @@
         <translation>%1 × %2  ·  %3 顆雷</translation>
     </message>
     <message>
+        <source>Could not start the game.</source>
+        <translation>無法開始遊戲。</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>重試</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>結束遊戲</translation>
+    </message>
+    <message>
         <source>Custom board</source>
         <translation>自訂棋盤</translation>
     </message>

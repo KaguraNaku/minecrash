@@ -5,6 +5,8 @@
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QTimer>
+#include <cstdlib>
+#include <stdexcept>
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
@@ -24,15 +26,30 @@ int main(int argc, char* argv[]) {
     QObject::connect(&clock, &QTimer::timeout, &window, showTime);
 
     const auto restart = [&] {
-        game.start();
+        clock.stop();
+        for (;;) {
+            try {
+                game.start();
+                break;
+            } catch (const std::runtime_error& error) {
+                // Placement can fail partway through. Never resume a partial board.
+                if (!window.retryStart(QString::fromLocal8Bit(error.what()))) {
+                    app.exit(EXIT_FAILURE);
+                    return false;
+                }
+            }
+        }
         elapsed.start();
         clock.start(1000);
         showTime();
         window.resetView();
+        return true;
     };
     const auto start = [&](Difficulty difficulty) {
-        restart();
+        if (!restart())
+            return false;
         window.showDifficulty(difficulty);
+        return true;
     };
 
     QObject::connect(&window, &Window::languageRequested, &window,
@@ -58,7 +75,8 @@ int main(int argc, char* argv[]) {
         window.refresh();
     });
 
-    start(initial);
+    if (!start(initial))
+        return EXIT_FAILURE;
     window.show();
     return app.exec();
 }

@@ -107,6 +107,18 @@
         <translation>%1 × %2  ·  地雷 %3 個</translation>
     </message>
     <message>
+        <source>Could not start the game.</source>
+        <translation>ゲームを開始できませんでした。</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>再試行</translation>
+    </message>
+    <message>
+        <source>Quit</source>
+        <translation>終了</translation>
+    </message>
+    <message>
         <source>Custom board</source>
         <translation>盤面のカスタマイズ</translation>
     </message>
