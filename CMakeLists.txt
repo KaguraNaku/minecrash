@@ -17,6 +17,8 @@ qt_add_executable(minesweeper WIN32 MACOSX_BUNDLE
     gui/art.cpp
     gui/minefield.cpp
     gui/minefield.h
+    gui/theme.cpp
+    gui/theme.h
     gui/window.cpp
     gui/window.h
 )

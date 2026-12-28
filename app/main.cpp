@@ -1,5 +1,6 @@
 #include "custom_board.h"
 #include "gui/art.h"
+#include "gui/theme.h"
 #include "gui/window.h"
 #include "languages.h"
 #include <QApplication>
@@ -11,13 +12,14 @@
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     Languages languages;
-    QApplication::setStyle("Fusion");
-    QApplication::setWindowIcon(Art::icon(Art::Symbol::Logo));
+    const Theme theme;
+    QApplication::setStyle(theme.window.baseStyle);
+    QApplication::setWindowIcon(Art::icon(Art::Symbol::Logo, theme));
 
     using Difficulty = Minesweeper::Difficulty;
     constexpr auto initial = Difficulty::Easy;
     Minesweeper game(initial);
-    Window window(game, languages);
+    Window window(game, languages, theme);
 
     QElapsedTimer elapsed;
     QTimer clock;

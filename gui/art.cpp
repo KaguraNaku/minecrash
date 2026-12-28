@@ -1,15 +1,13 @@
 #include "art.h"
+#include "theme.h"
 #include <QPainter>
 #include <QPainterPath>
 
 namespace {
 using Art::Symbol;
-const QColor ink(0x14213b);
-const QColor mint(0x7ae5c6);
-const QColor white(0xf1f6ff);
 
-void mine(QPainter& p, bool logo) {
-    const QColor body = logo ? mint : ink;
+void mine(QPainter& p, bool logo, const Theme& theme) {
+    const auto& body = logo ? theme.accent : theme.ink;
     p.setPen(QPen(body, 2.6, Qt::SolidLine, Qt::RoundCap));
     p.translate(16, 16);
     for (int i = 0; i < 4; ++i) {
@@ -20,47 +18,47 @@ void mine(QPainter& p, bool logo) {
     p.setPen(Qt::NoPen);
     p.setBrush(body);
     p.drawEllipse(QPointF(), 10.4, 10.4);
-    p.setBrush(logo ? ink : white);
+    p.setBrush(logo ? theme.ink : theme.icons.highlight);
     p.drawEllipse(QPointF(-3.5, -3.5), 2.5, 2.5);
 }
 
-void flag(QPainter& p) {
-    p.setPen(QPen(ink, 3.4, Qt::SolidLine, Qt::RoundCap));
+void flag(QPainter& p, const Theme& theme) {
+    p.setPen(QPen(theme.ink, 3.4, Qt::SolidLine, Qt::RoundCap));
     p.drawLine(17, 6, 17, 26);
     p.drawLine(10, 27, 24, 27);
-    p.setPen(QPen(white, 2, Qt::SolidLine, Qt::RoundCap));
+    p.setPen(QPen(theme.icons.highlight, 2, Qt::SolidLine, Qt::RoundCap));
     p.drawLine(17, 6, 17, 25);
     p.drawLine(10, 26, 24, 26);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0xff737e));
+    p.setBrush(theme.icons.flag);
     p.drawPolygon(QPolygonF{{18, 3}, {18, 18}, {2, 11}});
-    p.setPen(QPen(QColor(0xffb3a6), 1.2, Qt::SolidLine, Qt::RoundCap));
+    p.setPen(QPen(theme.icons.flagEdge, 1.2, Qt::SolidLine, Qt::RoundCap));
     p.drawLine(4, 11, 17, 4);
 }
 
-void face(QPainter& p, Symbol symbol) {
-    const QColor brown(0x4b3028);
+void face(QPainter& p, Symbol symbol, const Theme& theme) {
+    const auto& colors = theme.icons;
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0xca7c32));
+    p.setBrush(colors.faceShadow);
     p.drawEllipse(QPointF(16, 17), 14.5, 14.5);
-    QLinearGradient gold(0, 1, 0, 29);
-    gold.setColorAt(0, QColor(0xffe998));
-    gold.setColorAt(1, QColor(0xffbc42));
-    p.setBrush(gold);
+    QLinearGradient fill(0, 1, 0, 29);
+    fill.setColorAt(0, colors.faceTop);
+    fill.setColorAt(1, colors.faceBottom);
+    p.setBrush(fill);
     p.drawEllipse(QPointF(16, 15.5), 14.5, 14.5);
-    p.setBrush(QColor(0xff9b52));
+    p.setBrush(colors.cheek);
     for (int x : {7, 25})
         p.drawEllipse(QPointF(x, 18), 2.5, 1.6);
 
-    p.setBrush(brown);
+    p.setBrush(colors.features);
     if (symbol == Symbol::Won) {
-        p.setPen(QPen(ink, 1.7, Qt::SolidLine, Qt::RoundCap));
+        p.setPen(QPen(theme.ink, 1.7, Qt::SolidLine, Qt::RoundCap));
         p.drawLine(4, 11, 28, 11);
-        p.setBrush(ink);
+        p.setBrush(theme.ink);
         for (int x : {6, 18})
             p.drawRoundedRect(QRectF(x, 11, 8, 5.5), 2.1, 2.1);
     } else if (symbol == Symbol::Lost) {
-        p.setPen(QPen(brown, 1.9, Qt::SolidLine, Qt::RoundCap));
+        p.setPen(QPen(colors.features, 1.9, Qt::SolidLine, Qt::RoundCap));
         for (int x : {10, 22}) {
             p.drawLine(x - 2, 11, x + 2, 15);
             p.drawLine(x - 2, 15, x + 2, 11);
@@ -81,13 +79,13 @@ void face(QPainter& p, Symbol symbol) {
             mouth.quadTo(16, 26.5, 21.5, 19.5);
         }
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(brown, 2, Qt::SolidLine, Qt::RoundCap));
+        p.setPen(QPen(colors.features, 2, Qt::SolidLine, Qt::RoundCap));
         p.drawPath(mouth);
     }
 }
 } // namespace
 
-void Art::draw(QPainter& p, Symbol symbol, const QRectF& bounds) {
+void Art::draw(QPainter& p, Symbol symbol, const QRectF& bounds, const Theme& theme) {
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
     p.translate(bounds.topLeft());
@@ -95,40 +93,40 @@ void Art::draw(QPainter& p, Symbol symbol, const QRectF& bounds) {
     switch (symbol) {
     case Symbol::Mine:
     case Symbol::Logo:
-        mine(p, symbol == Symbol::Logo);
+        mine(p, symbol == Symbol::Logo, theme);
         break;
     case Symbol::Flag:
-        flag(p);
+        flag(p, theme);
         break;
     case Symbol::Clock:
         p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(mint, 2.8, Qt::SolidLine, Qt::RoundCap));
+        p.setPen(QPen(theme.accent, 2.8, Qt::SolidLine, Qt::RoundCap));
         p.drawEllipse(QPointF(16, 16), 12.5, 12.5);
         p.drawPolyline(QPolygonF{{16, 8}, {16, 16}, {22, 19}});
         break;
     case Symbol::Restart:
-        p.setPen(QPen(mint, 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(theme.accent, 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawArc(QRectF(5, 5, 22, 22), 145 * 16, -292 * 16);
         p.drawPolyline(QPolygonF{{5, 4}, {5, 12}, {13, 12}});
         break;
     case Symbol::Globe:
-        p.setPen(QPen(mint, 2.2));
+        p.setPen(QPen(theme.accent, 2.2));
         p.setBrush(Qt::NoBrush);
         p.drawEllipse(QPointF(16, 16), 13, 13);
         p.drawEllipse(QPointF(16, 16), 5.5, 13);
         p.drawLine(3, 16, 29, 16);
         break;
     default:
-        face(p, symbol);
+        face(p, symbol, theme);
     }
     p.restore();
 }
 
-QIcon Art::icon(Symbol symbol) {
+QIcon Art::icon(Symbol symbol, const Theme& theme) {
     QPixmap pixmap(128, 128);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
-    draw(painter, symbol, pixmap.rect());
+    draw(painter, symbol, pixmap.rect(), theme);
     painter.end();
     return QIcon(pixmap);
 }
