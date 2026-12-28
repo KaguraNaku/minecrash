@@ -19,7 +19,7 @@ The GUI was written entirely by an LLM. The author handled the backend logic and
 
 ## Build & Run
 
-- A C++26 compiler and standard library with support for `std::inplace_vector`. [The v0.1.0 builds](https://github.com/KaguraNaku/minesweeper/actions/runs/52238042554) used GCC 16 and libstdc++ 16.
+- A C++26 compiler and standard library with support for `std::inplace_vector`. [The v0.1.0 builds](https://github.com/KaguraNaku/minecrash/actions/runs/52238042554) used GCC 16 and libstdc++ 16.
 - CMake ≥ 3.25
 - Ninja
 - Qt 6 Widgets & LinguistTools

@@ -19,7 +19,7 @@ GUI 由 LLM 全权编写，作者负责后端逻辑和试玩。
 
 ## Build & Run
 
-- 支持 C++26 和 `std::inplace_vector` 的编译器及标准库。[v0.1.0 的构建](https://github.com/KaguraNaku/minesweeper/actions/runs/52238042554)使用了 GCC 16 和 libstdc++ 16。
+- 支持 C++26 和 `std::inplace_vector` 的编译器及标准库。[v0.1.0 的构建](https://github.com/KaguraNaku/minecrash/actions/runs/52238042554)使用了 GCC 16 和 libstdc++ 16。
 - CMake ≥ 3.25
 - Ninja
 - Qt 6 Widgets & LinguistTools
