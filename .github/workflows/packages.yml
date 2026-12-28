@@ -1,0 +1,134 @@
+name: Build desktop packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.cpp'
+      - '**.h'
+      - 'translations/**'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'packaging/**'
+      - '.github/workflows/packages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deb:
+    name: Ubuntu 26.04 · amd64 · DEB
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    env:
+      CXX: g++-16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends g++-16 ninja-build dpkg-dev \
+            qt6-base-dev qt6-tools-dev qt6-l10n-tools
+      - name: Build and inspect the Debian package
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+          version="0~git${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}.g${GITHUB_SHA:0:8}"
+          cpack --config build/release/CPackConfig.cmake -G DEB -B dist \
+            -D "CPACK_DEBIAN_PACKAGE_VERSION=$version"
+          dpkg-deb --info dist/*.deb
+          dpkg-deb --contents dist/*.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/*.deb
+          if-no-files-found: error
+
+  appimage:
+    name: Linux · x86_64 · AppImage
+    runs-on: ubuntu-24.04
+    container: gcc:16.2.0-trixie
+    timeout-minutes: 25
+    env:
+      CXX: /usr/local/bin/g++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Qt and packaging tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends cmake ninja-build curl file \
+            desktop-file-utils patchelf squashfs-tools qt6-base-dev qt6-tools-dev \
+            qt6-l10n-tools qt6-qpa-plugins qt6-wayland qt6-translations-l10n
+      - name: Build the AppImage
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+          bash packaging/appimage.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows · x86_64 · portable ZIP
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            zip unzip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-tools
+      - name: Build and bundle the EXE, Qt plugins and runtime DLLs
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cmake --preset release
+          cmake --build --preset release
+          bash packaging/windows.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/*.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS · Apple silicon · DMG
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the toolchain
+        run: brew install gcc qtbase qttools ninja
+      - name: Build and bundle the app
+        run: |
+          export CXX="$(brew --prefix gcc)/bin/g++-16"
+          cmake --preset release -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase);$(brew --prefix qttools)"
+          cmake --build --preset release
+          bash packaging/macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/*.dmg
+          if-no-files-found: error

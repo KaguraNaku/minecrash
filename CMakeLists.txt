@@ -67,3 +67,5 @@ set_target_properties(minesweeper PROPERTIES
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS OFF
 )
+
+include(packaging/install.cmake)

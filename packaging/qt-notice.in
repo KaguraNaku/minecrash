@@ -1,0 +1,10 @@
+Minesweeper uses the Qt @Qt6Core_VERSION@ Core, Gui and Widgets shared libraries.
+Qt is copyright The Qt Company Ltd. and other contributors.
+
+The attached GNU LGPL version 3 and GNU GPL version 3 texts apply to Qt.
+You may replace the Qt shared libraries with compatible modified versions.
+Upstream Qt Base source for this version is available at
+https://download.qt.io/archive/qt/@Qt6Core_VERSION_MAJOR@.@Qt6Core_VERSION_MINOR@/@Qt6Core_VERSION@/submodules/qtbase-everywhere-src-@Qt6Core_VERSION@.tar.xz
+
+For distribution-specific patches, consult the matching qt6-base source
+package supplied by the distributor of the Qt binaries.
