@@ -4,6 +4,7 @@
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QRegion>
 #include <algorithm>
 #include <array>
 
@@ -49,7 +50,7 @@ void Minefield::retranslate() {
 }
 
 void Minefield::reset() {
-    cancelPress();
+    pressed_ = -1;
     hover_ = -1;
     cursor_ = 0;
     keyboard_ = false;
@@ -75,6 +76,23 @@ QRect Minefield::cellRect(int index) const {
     return {origin() + QPoint(col * side, row * side), QSize(side, side)};
 }
 
+void Minefield::updateCell(uint16_t index) { update(cellRect(index)); }
+
+void Minefield::updateHighlight(int previous, int current) {
+    if (previous >= 0 && previous != current)
+        updateCell(previous);
+    if (current >= 0)
+        updateCell(current);
+}
+
+void Minefield::setHover(int index) {
+    if (!keyboard_ && hover_ == index)
+        return;
+    updateHighlight(keyboard_ ? cursor_ : hover_, index);
+    keyboard_ = false;
+    hover_ = index;
+}
+
 int Minefield::indexAt(QPoint point) const {
     const auto& board = game_.getBoard();
     const QPoint pos = point - origin();
@@ -89,9 +107,18 @@ void Minefield::paintEvent(QPaintEvent* event) {
     const auto& board = game_.getBoard();
     const int side = cellSize();
     const auto start = origin();
-    const int rows = board.getRows();
-    const int cols = board.getCols();
-    const QRect dirty = event->rect().translated(-start);
+    const QRect grid(start, QSize(board.getCols() * side, board.getRows() * side));
+
+    // Keep disjoint updates separate, but draw each affected cell only once.
+    QRegion dirtyCells;
+    for (const auto& rect : event->region()) {
+        const auto dirty = rect.intersected(grid).translated(-start);
+        if (!dirty.isEmpty())
+            dirtyCells += QRect(QPoint(dirty.left() / side, dirty.top() / side),
+                                QPoint(dirty.right() / side, dirty.bottom() / side));
+    }
+    if (dirtyCells.isEmpty())
+        return;
 
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
@@ -99,16 +126,16 @@ void Minefield::paintEvent(QPaintEvent* event) {
     number.setWeight(QFont::Black);
     number.setPixelSize(qRound(side * 0.60));
     p.setFont(number);
-    const bool pressingCell =
-        pressed_ >= 0 && pressed_ == hover_ && game_.getGameState() == GameState::Active;
-    for (int row = std::max(0, dirty.top() / side);
-         row <= std::min(rows - 1, dirty.bottom() / side); ++row) {
-        for (int col = std::max(0, dirty.left() / side);
-             col <= std::min(cols - 1, dirty.right() / side); ++col) {
-            const auto index = board.toIndex(row, col);
-            const bool down = pressingCell && index == pressed_ && action_ == Action::LeftClick;
-            const QRect cell(start + QPoint(col * side, row * side), QSize(side, side));
-            drawCell(p, index, cell, down);
+    const bool pressingCell = pressed_ >= 0 && pressed_ == hover_ && !keyboard_ &&
+                              action_ == Action::LeftClick &&
+                              game_.getGameState() == GameState::Active;
+    for (const auto& area : dirtyCells) {
+        for (int row = area.top(); row <= area.bottom(); ++row) {
+            for (int col = area.left(); col <= area.right(); ++col) {
+                const auto index = board.toIndex(row, col);
+                const QRect cell(start + QPoint(col * side, row * side), QSize(side, side));
+                drawCell(p, index, cell, pressingCell && index == pressed_);
+            }
         }
     }
 }
@@ -159,6 +186,8 @@ void Minefield::mousePressEvent(QMouseEvent* event) {
     const int index = indexAt(event->pos());
     if (index < 0)
         return;
+    const bool wasPressing = pressed_ >= 0 && action_ != Action::RightClick;
+    const bool wasDown = pressed_ == index && action_ == Action::LeftClick;
     if (event->button() == Qt::MiddleButton ||
         (event->buttons() & Qt::LeftButton && event->buttons() & Qt::RightButton))
         action_ = Action::MiddleClick;
@@ -168,10 +197,13 @@ void Minefield::mousePressEvent(QMouseEvent* event) {
         action_ = Action::RightClick;
     else
         return;
-    keyboard_ = false;
-    cursor_ = pressed_ = hover_ = index;
-    emit pressing(action_ != Action::RightClick);
-    update();
+    setHover(index);
+    cursor_ = pressed_ = index;
+    if (wasDown != (action_ == Action::LeftClick))
+        updateCell(index);
+    const bool pressingNow = action_ != Action::RightClick;
+    if (wasPressing != pressingNow)
+        emit pressing(pressingNow);
 }
 
 void Minefield::mouseDoubleClickEvent(QMouseEvent* event) {
@@ -181,11 +213,13 @@ void Minefield::mouseDoubleClickEvent(QMouseEvent* event) {
 }
 
 void Minefield::cancelPress() {
-    if (pressed_ >= 0) {
-        pressed_ = -1;
+    if (pressed_ < 0)
+        return;
+    if (action_ == Action::LeftClick && pressed_ == hover_)
+        updateCell(pressed_);
+    pressed_ = -1;
+    if (action_ != Action::RightClick)
         emit pressing(false);
-        update();
-    }
 }
 
 void Minefield::mouseReleaseEvent(QMouseEvent* event) {
@@ -195,25 +229,12 @@ void Minefield::mouseReleaseEvent(QMouseEvent* event) {
         emit activated(index, action_);
 }
 
-void Minefield::mouseMoveEvent(QMouseEvent* event) {
-    const int index = indexAt(event->pos());
-    if (index == hover_ && !keyboard_)
-        return;
-    if (keyboard_ || pressed_ >= 0) {
-        update();
-    } else {
-        if (hover_ >= 0)
-            update(cellRect(hover_));
-        if (index >= 0)
-            update(cellRect(index));
-    }
-    keyboard_ = false;
-    hover_ = index;
-}
+void Minefield::mouseMoveEvent(QMouseEvent* event) { setHover(indexAt(event->pos())); }
 
 void Minefield::leaveEvent(QEvent*) {
+    if (!keyboard_ && hover_ >= 0)
+        updateCell(hover_);
     hover_ = -1;
-    update();
 }
 
 void Minefield::keyPressEvent(QKeyEvent* event) {
@@ -247,18 +268,22 @@ void Minefield::keyPressEvent(QKeyEvent* event) {
         QWidget::keyPressEvent(event);
         return;
     }
+    const int next = board.toIndex(row, col);
+    if (!keyboard_ || next != cursor_)
+        updateHighlight(keyboard_ ? cursor_ : hover_, next);
     keyboard_ = true;
-    cursor_ = board.toIndex(row, col);
+    cursor_ = next;
     emit cursorMoved(cellRect(cursor_).center());
-    update();
 }
 
 void Minefield::focusInEvent(QFocusEvent* event) {
+    const int previous = keyboard_ ? cursor_ : hover_;
     keyboard_ = event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason;
-    update();
+    updateHighlight(previous, keyboard_ ? cursor_ : hover_);
 }
 
 void Minefield::focusOutEvent(QFocusEvent*) {
     cancelPress();
-    update();
+    if (keyboard_)
+        updateCell(cursor_);
 }

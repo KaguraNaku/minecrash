@@ -9,6 +9,7 @@ class Minefield : public QWidget {
 public:
     explicit Minefield(const Minesweeper& game);
     void reset();
+    void updateCell(uint16_t index);
 
 signals:
     void activated(uint16_t index, Action action);
@@ -33,6 +34,8 @@ private:
     [[nodiscard]] QPoint origin() const;
     [[nodiscard]] QRect cellRect(int index) const;
     [[nodiscard]] int indexAt(QPoint point) const;
+    void setHover(int index);
+    void updateHighlight(int previous, int current);
     void cancelPress();
     void drawCell(QPainter& p, uint16_t index, const QRect& cell, bool down) const;
 

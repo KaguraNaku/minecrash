@@ -67,12 +67,25 @@ int main(int argc, char* argv[]) {
         start(Difficulty::Custom);
     });
     QObject::connect(&window, &Window::cellActivated, &window, [&](uint16_t index, Action action) {
+        const auto& board = game.getBoard();
+        const auto previousState = game.getGameState();
+        const auto previousCell = board.getCellstate(index);
+        const auto previousRevealed = board.getRevealedCount();
         game.click(index, action);
-        if (clock.isActive() && game.getGameState() != GameState::Active) {
+        const auto state = game.getGameState();
+        if (clock.isActive() && state != GameState::Active) {
             clock.stop();
             showTime();
         }
-        window.refresh();
+
+        // A chord can open a neighbor without changing the clicked cell.
+        const auto cell = board.getCellstate(index);
+        const auto revealed = board.getRevealedCount() - previousRevealed;
+        const int revealedHere = cell != previousCell && cell == Cellstate::Revealed ? 1 : 0;
+        if (state != previousState || revealed != revealedHere)
+            window.refreshBoard();
+        else if (cell != previousCell)
+            window.refreshCell(index);
     });
 
     if (!start(initial))

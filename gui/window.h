@@ -21,7 +21,8 @@ public:
     void showDifficulty(Minesweeper::Difficulty difficulty);
     void showTime(qint64 seconds);
     void resetView();
-    void refresh();
+    void refreshCell(uint16_t index);
+    void refreshBoard();
 
 signals:
     void languageRequested(const QString& id);
@@ -45,6 +46,8 @@ private:
     void showHelp();
     void fitContent();
     void updateFace(bool pressing);
+    void updateCounter();
+    void updateIndicators();
 
     const Minesweeper& game_;
     const QString systemLanguageName_;

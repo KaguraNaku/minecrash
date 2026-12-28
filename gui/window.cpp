@@ -300,7 +300,7 @@ void Window::retranslate() {
     again_->setToolTip(tr("Restart (F2)"));
     again_->setText(tr("Restart"));
     updateDimensions();
-    refresh();
+    updateIndicators();
     fitContent();
 }
 
@@ -375,7 +375,7 @@ void Window::resetView() {
     field_->setFocus();
     scroll_->horizontalScrollBar()->setValue(0);
     scroll_->verticalScrollBar()->setValue(0);
-    refresh();
+    updateIndicators();
 }
 
 void Window::chooseDifficulty(int id) {
@@ -470,12 +470,25 @@ void Window::showTime(qint64 seconds) {
                        .arg(seconds % 60, 2, 10, QChar('0')));
 }
 
-void Window::refresh() {
+void Window::refreshCell(uint16_t index) {
+    field_->updateCell(index);
+    updateCounter();
+}
+
+void Window::refreshBoard() {
     field_->update();
-    const auto state = game_.getGameState();
+    updateIndicators();
+}
+
+void Window::updateCounter() {
     const int count = game_.getBoard().getMineCounter();
     remaining_->setText(QStringLiteral("%1").arg(count, 3, 10, QChar('0')));
+}
+
+void Window::updateIndicators() {
+    updateCounter();
     updateFace(false);
+    const auto state = game_.getGameState();
     if (state == GameState::Won) {
         status_->setStyleSheet("color: #7ae5c6; font-weight: bold;");
         status_->setText(tr("You won! All safe squares are open."));
