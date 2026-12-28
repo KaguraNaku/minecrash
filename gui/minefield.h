@@ -16,6 +16,7 @@ signals:
     void cursorMoved(QPoint center);
 
 protected:
+    void changeEvent(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -27,6 +28,7 @@ protected:
     void focusOutEvent(QFocusEvent* event) override;
 
 private:
+    void retranslate();
     [[nodiscard]] int cellSize() const;
     [[nodiscard]] QPoint origin() const;
     [[nodiscard]] QRect cellRect(int index) const;

@@ -111,6 +111,13 @@ void Art::draw(QPainter& p, Symbol symbol, const QRectF& bounds) {
         p.drawArc(QRectF(5, 5, 22, 22), 145 * 16, -292 * 16);
         p.drawPolyline(QPolygonF{{5, 4}, {5, 12}, {13, 12}});
         break;
+    case Symbol::Globe:
+        p.setPen(QPen(mint, 2.2));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QPointF(16, 16), 13, 13);
+        p.drawEllipse(QPointF(16, 16), 5.5, 13);
+        p.drawLine(3, 16, 29, 16);
+        break;
     default:
         face(p, symbol);
     }

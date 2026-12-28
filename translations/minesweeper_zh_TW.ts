@@ -9,6 +9,14 @@
     </message>
 </context>
 <context>
+    <name>LanguageMenu</name>
+    <message>
+        <source>English</source>
+        <extracomment>The name of your language in its own script, as shown in the language menu.</extracomment>
+        <translation>繁體中文</translation>
+    </message>
+</context>
+<context>
     <name>Minefield</name>
     <message>
         <source>Minesweeper board</source>
@@ -48,6 +56,19 @@
     <message>
         <source>Custom</source>
         <translation>自訂</translation>
+    </message>
+    <message>
+        <source>Language (Alt+L)</source>
+        <translation>語言 (Alt+L)</translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation>語言</translation>
+    </message>
+    <message>
+        <source>Follow system (%1)</source>
+        <extracomment>%1 is the language the game will use, in that language&apos;s own script.</extracomment>
+        <translation>跟隨系統（%1）</translation>
     </message>
     <message>
         <source>How to play and shortcuts (F1)</source>

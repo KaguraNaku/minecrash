@@ -32,10 +32,20 @@ void drawCover(QPainter& p, QRectF tile, bool hover, bool down) {
 Minefield::Minefield(const Minesweeper& game) : game_(game) {
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
+    retranslate();
+    reset();
+}
+
+void Minefield::changeEvent(QEvent* event) {
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange)
+        retranslate();
+}
+
+void Minefield::retranslate() {
     setAccessibleName(tr("Minesweeper board"));
     setAccessibleDescription(tr("Use the arrow keys to move, Space to reveal, F to mark, "
                                 "and Enter to clear neighbors."));
-    reset();
 }
 
 void Minefield::reset() {

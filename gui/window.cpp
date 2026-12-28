@@ -1,6 +1,8 @@
 #include "window.h"
+#include "app/languages.h"
 #include "art.h"
 #include "minefield.h"
+#include <QActionGroup>
 #include <QButtonGroup>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -8,6 +10,7 @@
 #include <QFormLayout>
 #include <QGuiApplication>
 #include <QLabel>
+#include <QMenu>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -61,7 +64,13 @@ constexpr auto gameStyle = R"(
     }
     QPushButton#level { background: transparent; padding: 5px 10px; }
     QPushButton#step { padding: 0; font-size: 18px; }
-    QPushButton#help { border-radius: 17px; padding: 0; font-size: 18px; }
+    QPushButton#help, QPushButton#language { border-radius: 17px; padding: 0; font-size: 18px; }
+    QPushButton#language::menu-indicator { image: none; width: 0; height: 0; }
+    QMenu { background: #1b2942; border: 1px solid #425675; padding: 5px; }
+    QMenu::item { padding: 8px 22px 8px 32px; border-radius: 6px; }
+    QMenu::item:selected { background: #304663; }
+    QMenu::item:checked { color: #7ae5c6; font-weight: bold; }
+    QMenu::separator { height: 1px; background: #425675; margin: 4px 8px; }
     QPushButton#face { background: transparent; border-radius: 25px; padding: 0; }
     QPushButton:hover, QPushButton#level:hover, QPushButton#face:hover {
         background: #304663;
@@ -138,12 +147,13 @@ QSpinBox* addNumber(QFormLayout& form, const QString& label) {
 }
 } // namespace
 
-Window::Window(const Minesweeper& game)
-    : game_(game), content_(new QWidget), field_(new Minefield(game)), scroll_(new QScrollArea),
-      levels_(new QButtonGroup(this)), dimensions_(new QLabel), remaining_(new QLabel),
-      time_(new QLabel), status_(new QLabel), face_(button({}, "face")) {
+Window::Window(const Minesweeper& game, const Languages& languages)
+    : game_(game), systemLanguageName_(languages.systemLanguageName()), content_(new QWidget),
+      field_(new Minefield(game)), scroll_(new QScrollArea), levels_(new QButtonGroup(this)),
+      title_(new QLabel), dimensions_(new QLabel), remaining_(new QLabel), time_(new QLabel),
+      status_(new QLabel), face_(button({}, "face")), help_(button("?", "help")),
+      language_(button({}, "language")), again_(button({}, "restart")) {
     setObjectName("window");
-    setWindowTitle(QGuiApplication::applicationDisplayName());
     setStyleSheet(QString::fromLatin1(gameStyle));
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -157,10 +167,9 @@ Window::Window(const Minesweeper& game)
     header->addWidget(image(Art::Symbol::Logo, 38));
     auto* brand = new QVBoxLayout;
     brand->setSpacing(0);
-    auto* title = new QLabel(windowTitle());
-    title->setObjectName("title");
+    title_->setObjectName("title");
     dimensions_->setObjectName("dimensions");
-    brand->addWidget(title);
+    brand->addWidget(title_);
     brand->addWidget(dimensions_);
     header->addLayout(brand);
     header->addStretch();
@@ -170,21 +179,19 @@ Window::Window(const Minesweeper& game)
     auto* tabs = new QHBoxLayout(selector);
     tabs->setContentsMargins(4, 4, 4, 4);
     tabs->setSpacing(2);
-    const QStringList names{tr("Easy"), tr("Normal"), tr("Hard"), tr("Custom")};
-    for (int i = 0; i < names.size(); ++i) {
-        auto* tab = button(names[i], "level");
+    for (int i = 0; i < static_cast<int>(Difficulty::Count); ++i) {
+        auto* tab = button({}, "level");
         tab->setCheckable(true);
         levels_->addButton(tab, i);
         tabs->addWidget(tab);
     }
     connect(levels_, &QButtonGroup::idClicked, this, &Window::chooseDifficulty);
     header->addWidget(selector);
-    auto* help = button("?", "help");
-    help->setFixedSize(34, 34);
-    help->setToolTip(tr("How to play and shortcuts (F1)"));
-    help->setAccessibleName(tr("How to play and shortcuts"));
-    connect(help, &QPushButton::clicked, this, &Window::showHelp);
-    header->addWidget(help);
+    setupLanguageMenu(languages);
+    header->addWidget(language_);
+    help_->setFixedSize(34, 34);
+    connect(help_, &QPushButton::clicked, this, &Window::showHelp);
+    header->addWidget(help_);
     layout->addLayout(header);
 
     auto* panel = new QFrame;
@@ -198,10 +205,6 @@ Window::Window(const Minesweeper& game)
         value->setObjectName("stat");
         value->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     }
-    remaining_->setToolTip(tr("Total mines minus flags placed"));
-    remaining_->setAccessibleName(tr("Mines remaining"));
-    time_->setToolTip(tr("Time since the game started"));
-    time_->setAccessibleName(tr("Elapsed time"));
     auto* left = new QHBoxLayout;
     left->addWidget(image(Art::Symbol::Flag, 27));
     left->addWidget(remaining_);
@@ -209,8 +212,6 @@ Window::Window(const Minesweeper& game)
     counters->addLayout(left, 1);
     face_->setFixedSize(52, 52);
     face_->setIconSize(QSize(42, 42));
-    face_->setToolTip(tr("Restart (F2)"));
-    face_->setAccessibleName(tr("Restart"));
     connect(face_, &QPushButton::clicked, this, &Window::restartRequested);
     counters->addWidget(face_);
     auto* right = new QHBoxLayout;
@@ -230,12 +231,10 @@ Window::Window(const Minesweeper& game)
     auto* footer = new QHBoxLayout;
     status_->setObjectName("status");
     footer->addWidget(status_, 1);
-    auto* again = button(tr("Restart"), "restart");
-    again->setIcon(Art::icon(Art::Symbol::Restart));
-    again->setIconSize(QSize(18, 18));
-    again->setToolTip(tr("Restart (F2)"));
-    connect(again, &QPushButton::clicked, this, &Window::restartRequested);
-    footer->addWidget(again);
+    again_->setIcon(Art::icon(Art::Symbol::Restart));
+    again_->setIconSize(QSize(18, 18));
+    connect(again_, &QPushButton::clicked, this, &Window::restartRequested);
+    footer->addWidget(again_);
     layout->addLayout(footer);
 
     new QShortcut(QKeySequence(Qt::Key_F1), this, this, &Window::showHelp);
@@ -244,6 +243,72 @@ Window::Window(const Minesweeper& game)
     connect(field_, &Minefield::activated, this, &Window::cellActivated);
     connect(field_, &Minefield::cursorMoved, this,
             [this](QPoint center) { scroll_->ensureVisible(center.x(), center.y()); });
+    retranslate();
+}
+
+void Window::setupLanguageMenu(const Languages& languages) {
+    language_->setFixedSize(34, 34);
+    language_->setIcon(Art::icon(Art::Symbol::Globe));
+    language_->setIconSize(QSize(22, 22));
+    auto* menu = new QMenu(language_);
+    auto* group = new QActionGroup(menu);
+    group->setExclusive(true);
+    const auto addChoice = [&](const QString& name, const QString& id) {
+        auto* action = menu->addAction(name);
+        action->setCheckable(true);
+        action->setData(id);
+        group->addAction(action);
+        action->setChecked(id == languages.preference());
+        return action;
+    };
+    followSystem_ = addChoice({}, {});
+    menu->addSeparator();
+    for (const auto& choice : languages.choices())
+        addChoice(choice.name, choice.id);
+    connect(group, &QActionGroup::triggered, this,
+            [this](QAction* action) { emit languageRequested(action->data().toString()); });
+    language_->setMenu(menu);
+    new QShortcut(QKeySequence(Qt::ALT | Qt::Key_L), this, language_, &QPushButton::showMenu);
+}
+
+void Window::changeEvent(QEvent* event) {
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::LanguageChange)
+        retranslate();
+}
+
+void Window::retranslate() {
+    setWindowTitle(QGuiApplication::applicationDisplayName());
+    title_->setText(windowTitle());
+    levels_->button(static_cast<int>(Difficulty::Easy))->setText(tr("Easy"));
+    levels_->button(static_cast<int>(Difficulty::Normal))->setText(tr("Normal"));
+    levels_->button(static_cast<int>(Difficulty::Hard))->setText(tr("Hard"));
+    levels_->button(static_cast<int>(Difficulty::Custom))->setText(tr("Custom"));
+    language_->setToolTip(tr("Language (Alt+L)"));
+    language_->setAccessibleName(tr("Language"));
+    //: %1 is the language the game will use, in that language's own script.
+    followSystem_->setText(tr("Follow system (%1)").arg(systemLanguageName_));
+    help_->setToolTip(tr("How to play and shortcuts (F1)"));
+    help_->setAccessibleName(tr("How to play and shortcuts"));
+    remaining_->setToolTip(tr("Total mines minus flags placed"));
+    remaining_->setAccessibleName(tr("Mines remaining"));
+    time_->setToolTip(tr("Time since the game started"));
+    time_->setAccessibleName(tr("Elapsed time"));
+    face_->setToolTip(tr("Restart (F2)"));
+    face_->setAccessibleName(tr("Restart"));
+    again_->setToolTip(tr("Restart (F2)"));
+    again_->setText(tr("Restart"));
+    updateDimensions();
+    refresh();
+    fitContent();
+}
+
+void Window::updateDimensions() {
+    const auto& board = game_.getBoard();
+    dimensions_->setText(tr("%1 × %2  ·  Mines: %3")
+                             .arg(board.getCols())
+                             .arg(board.getRows())
+                             .arg(board.getMineCount()));
 }
 
 void Window::resizeEvent(QResizeEvent* event) {
@@ -268,10 +333,10 @@ void Window::fitContent() {
 void Window::showDifficulty(Difficulty difficulty) {
     selected_ = difficulty;
     levels_->button(static_cast<int>(selected_))->setChecked(true);
+    updateDimensions();
     const auto& board = game_.getBoard();
     const int rows = board.getRows();
     const int cols = board.getCols();
-    dimensions_->setText(tr("%1 × %2  ·  Mines: %3").arg(cols).arg(rows).arg(board.getMineCount()));
     if (!isMaximized() && !isFullScreen()) {
         const int side = std::max(rows, cols) <= 10 ? 52 : cols <= 16 ? 35 : 32;
         const QRect available = screen()->availableGeometry();
@@ -371,6 +436,7 @@ void Window::showHelp() {
                       "A misplaced flag can make you hit a mine.")));
     form->addRow(tr("Arrow keys"), new QLabel(tr("Move the cursor")));
     form->addRow(tr("Smiley / F2"), new QLabel(tr("Restart")));
+    form->addRow(QStringLiteral("Alt+L"), new QLabel(tr("Language")));
     form->addRow(dialogActions(dialog, tr("Got it")));
     dialog.exec();
     field_->setFocus();
