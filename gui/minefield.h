@@ -2,6 +2,7 @@
 
 #include "minesweeper.h"
 #include <QWidget>
+#include <optional>
 
 class Minefield : public QWidget {
     Q_OBJECT
@@ -10,6 +11,8 @@ public:
     explicit Minefield(const Minesweeper& game);
     void reset();
     void updateCell(uint16_t index);
+    void markLoss(uint16_t index);
+    [[nodiscard]] std::optional<uint16_t> lossCell() const { return lossCell_; }
 
 signals:
     void activated(uint16_t index, Action action);
@@ -40,6 +43,7 @@ private:
     void drawCell(QPainter& p, uint16_t index, const QRect& cell, bool down) const;
 
     const Minesweeper& game_;
+    std::optional<uint16_t> lossCell_;
     int hover_ = -1;
     int pressed_ = -1;
     Action action_ = Action::LeftClick;

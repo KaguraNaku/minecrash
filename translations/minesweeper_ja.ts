@@ -203,6 +203,14 @@ A misplaced flag can make you hit a mine.</source>
         <translation>クリア！安全なマスをすべて開きました。</translation>
     </message>
     <message>
+        <source>Mine hit at row %1, column %2.</source>
+        <translation>%1行%2列で地雷を踏みました。</translation>
+    </message>
+    <message>
+        <source>Clear failed at row %1, column %2.</source>
+        <translation>%1行%2列で周囲のマスを開くのに失敗しました。</translation>
+    </message>
+    <message>
         <source>You hit a mine. Game over!</source>
         <translation>地雷を踏みました。ゲームオーバー！</translation>
     </message>

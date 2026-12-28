@@ -475,7 +475,9 @@ void Window::refreshCell(uint16_t index) {
     updateCounter();
 }
 
-void Window::refreshBoard() {
+void Window::refreshBoard(uint16_t activatedCell) {
+    if (game_.getGameState() == GameState::Lost && !field_->lossCell())
+        field_->markLoss(activatedCell);
     field_->update();
     updateIndicators();
 }
@@ -494,7 +496,15 @@ void Window::updateIndicators() {
         status_->setText(tr("You won! All safe squares are open."));
     } else if (state == GameState::Lost) {
         status_->setStyleSheet("color: #ff949e; font-weight: bold;");
-        status_->setText(tr("You hit a mine. Game over!"));
+        if (const auto index = field_->lossCell()) {
+            const auto& board = game_.getBoard();
+            const auto [row, col] = board.toCoordinate(*index);
+            const auto message = board.isMine(*index) ? tr("Mine hit at row %1, column %2.")
+                                                      : tr("Clear failed at row %1, column %2.");
+            status_->setText(message.arg(row + 1).arg(col + 1));
+        } else {
+            status_->setText(tr("You hit a mine. Game over!"));
+        }
     } else {
         status_->setStyleSheet({});
         status_->setText(tr("Left to reveal   ·   Right to mark   ·   Middle to clear"));

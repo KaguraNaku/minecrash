@@ -83,7 +83,7 @@ int main(int argc, char* argv[]) {
         const auto revealed = board.getRevealedCount() - previousRevealed;
         const int revealedHere = cell != previousCell && cell == Cellstate::Revealed ? 1 : 0;
         if (state != previousState || revealed != revealedHere)
-            window.refreshBoard();
+            window.refreshBoard(index);
         else if (cell != previousCell)
             window.refreshCell(index);
     });

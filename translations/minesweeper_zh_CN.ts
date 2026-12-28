@@ -203,6 +203,14 @@ A misplaced flag can make you hit a mine.</source>
         <translation>扫雷成功！所有安全格都已翻开。</translation>
     </message>
     <message>
+        <source>Mine hit at row %1, column %2.</source>
+        <translation>在第 %1 行、第 %2 列踩到了地雷。</translation>
+    </message>
+    <message>
+        <source>Clear failed at row %1, column %2.</source>
+        <translation>第 %1 行、第 %2 列快速开格失败。</translation>
+    </message>
+    <message>
         <source>You hit a mine. Game over!</source>
         <translation>踩到雷了！本局结束。</translation>
     </message>

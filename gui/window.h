@@ -22,7 +22,7 @@ public:
     void showTime(qint64 seconds);
     void resetView();
     void refreshCell(uint16_t index);
-    void refreshBoard();
+    void refreshBoard(uint16_t activatedCell);
 
 signals:
     void languageRequested(const QString& id);
