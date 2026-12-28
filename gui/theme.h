@@ -48,8 +48,10 @@ struct Theme {
         Cover hovered{QColor(0x759be0), QColor(0x6186c9), QColor(0x9cc5ff)};
         QColor shadow{0x2c416b};
         QColor pressed{0x354f7c};
-        QColor revealed{0x202f49};
-        QColor revealedHover{0x2a405f};
+        QColor revealed{0x0e192b};
+        QColor revealedHover{0x233a5a};
+        QColor gridLine{0x263b57};
+        QColor frame{0x59769d};
         QColor mine{0xb5c3da};
         QColor loss{0xff5965};
         QColor lossBorder{Qt::white};

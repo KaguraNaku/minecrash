@@ -142,6 +142,11 @@ void Minefield::paintEvent(QPaintEvent* event) {
             }
         }
     }
+
+    // Keep the frame inside the grid even when the board fills the viewport.
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(theme_.board.frame, 1));
+    p.drawRoundedRect(QRectF(grid).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
 }
 
 void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool down) const {
@@ -163,7 +168,7 @@ void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool do
             p.setBrush(style.loss);
             p.drawRoundedRect(tile.adjusted(1, 1, -1, -1), 4, 4);
         } else {
-            p.setPen(Qt::NoPen);
+            p.setPen(QPen(style.gridLine, 1));
             p.setBrush(showMine ? style.mine : hover ? style.revealedHover : style.revealed);
             p.drawRoundedRect(QRectF(cell).adjusted(0.5, 0.5, -0.5, -0.5), 2, 2);
         }
