@@ -121,7 +121,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the toolchain
-        run: brew install gcc qtbase qttools qtsvg ninja
+        run: brew install gcc qtbase qttools ninja
       - name: Build and bundle the app
         run: |
           export CXX="$(brew --prefix gcc)/bin/g++-16"
