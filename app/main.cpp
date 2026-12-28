@@ -1,18 +1,63 @@
 #include "custom_board.h"
 #include "gui/art.h"
-#include "gui/theme.h"
 #include "gui/window.h"
 #include "languages.h"
+#include "themes.h"
 #include <QApplication>
+#include <QCommandLineParser>
+#include <QDebug>
 #include <QElapsedTimer>
 #include <QTimer>
 #include <cstdlib>
 #include <stdexcept>
 
+namespace {
+void reportThemeError(const ThemeError& error) {
+    using enum ThemeError::Code;
+    auto log = qWarning();
+    switch (error.code) {
+    case NotFound: log << "Theme not found"; break;
+    case ReadFailed: log << "Cannot read theme (64 KiB maximum)"; break;
+    case InvalidJson: log << "Invalid theme JSON"; break;
+    case InvalidField: log << "Invalid theme field"; break;
+    case UnsupportedVersion: log << "Unsupported theme format"; break;
+    case DuplicateId: log << "Duplicate theme ID"; break;
+    }
+    if (!error.file.isEmpty())
+        log << error.file;
+    if (!error.field.isEmpty())
+        log << error.field;
+}
+
+Theme startupTheme() {
+    QCommandLineParser parser;
+    const QCommandLineOption option(QStringLiteral("theme"), QStringLiteral("Use a theme by ID"),
+                                    QStringLiteral("id"));
+    parser.addOption(option);
+    if (!parser.parse(QCoreApplication::arguments())) {
+        qWarning() << parser.errorText();
+        return {};
+    }
+    const auto id = parser.value(option);
+    if (id.isEmpty())
+        return {};
+
+    Themes themes;
+    for (const auto& error : themes.refresh())
+        reportThemeError(error);
+    const auto selected = themes.load(id);
+    if (selected)
+        return *selected;
+    reportThemeError(selected.error());
+    qWarning() << "Using the built-in theme instead of" << id;
+    return {};
+}
+} // namespace
+
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     Languages languages;
-    const Theme theme;
+    const Theme theme = startupTheme();
     QApplication::setStyle(theme.window.baseStyle);
     QApplication::setWindowIcon(Art::icon(Art::Symbol::Logo, theme));
 
