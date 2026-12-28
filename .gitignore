@@ -48,3 +48,5 @@
 *.user.*
 .DS_Store
 Thumbs.db
+
+# Temporary marker for verifying the pull request checks.
