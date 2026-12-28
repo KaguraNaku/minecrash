@@ -70,7 +70,7 @@ Minesweeper::Minesweeper(uint8_t r, uint8_t c, uint16_t m)
     : difficulty_(Difficulty::Custom), board_(r, c, m), gameState_(GameState::Ready) {}
 
 void Minesweeper::start() {
-    board_.reset();
+    board_.resetCellStates();
     board_.placeMines();
     setGameState(GameState::Active);
 }

@@ -9,10 +9,13 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <windows.h>
-#include <bcrypt.h>
 #include <stdexcept>
 #include <string>
+// bcrypt.h depends on Windows SDK types declared by windows.h.
+// clang-format off
+#include <windows.h>
+#include <bcrypt.h>
+// clang-format on
 #elif defined(__APPLE__)
 #include <stdlib.h>
 #elif defined(__linux__)
@@ -111,9 +114,6 @@ void Board::placeMines() {
         mines_[selected] = sampleMines;
     }
 }
-
-void Board::clearMines() { std::ranges::fill(mines_, false); }
-
 std::pair<uint8_t, std::inplace_vector<uint16_t, 8>> Board::getNeighbors(uint16_t idx) const {
     const auto [row, col] = toCoordinate(idx);
     std::inplace_vector<uint16_t, 8> neighbors;
@@ -131,8 +131,7 @@ std::pair<uint8_t, std::inplace_vector<uint16_t, 8>> Board::getNeighbors(uint16_
     return {cntMines, neighbors};
 }
 
-void Board::reset() {
-    clearMines();
+void Board::resetCellStates() {
     cellStates_.reset();
     cntRevealed_ = 0;
     cntFlags_ = 0;

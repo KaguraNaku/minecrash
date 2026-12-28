@@ -42,10 +42,9 @@ public:
     [[nodiscard]] std::pair<uint8_t, uint8_t> toCoordinate(uint16_t idx) const;
     [[nodiscard]] uint16_t toIndex(uint8_t row, uint8_t col) const;
     void placeMines();
-    void clearMines();
     [[nodiscard]] std::pair<uint8_t, std::inplace_vector<uint16_t, 8>>
     getNeighbors(uint16_t idx) const;
-    void reset();
+    void resetCellStates();
     [[nodiscard]] bool isMine(uint16_t idx) const;
     [[nodiscard]] bool isRevealed(uint16_t idx) const;
     [[nodiscard]] bool isFlagged(uint16_t idx) const;
