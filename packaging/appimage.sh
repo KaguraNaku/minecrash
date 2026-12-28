@@ -3,7 +3,7 @@ set -euo pipefail
 
 tools="$PWD/build/appimage-tools"
 appdir="$PWD/build/AppDir"
-output="$PWD/dist/minesweeper-linux-x86_64.AppImage"
+output="$PWD/dist/minecrash-linux-x86_64.AppImage"
 mkdir -p "$tools" "$PWD/dist"
 DESTDIR="$appdir" cmake --install build/release --prefix /usr --strip
 

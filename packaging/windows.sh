@@ -2,7 +2,7 @@
 set -euo pipefail
 
 stage="$PWD/build/windows/Minesweeper"
-archive="$PWD/dist/minesweeper-windows-x86_64.zip"
+archive="$PWD/dist/minecrash-windows-x86_64.zip"
 mkdir -p "$PWD/dist"
 cmake --install build/release --prefix "$stage" --strip
 windeployqt6 --release --no-compiler-runtime --no-translations "$stage/minesweeper.exe"

@@ -3,7 +3,7 @@ set -euo pipefail
 
 stage="$PWD/build/macos"
 app="$stage/minesweeper.app"
-dmg="$PWD/dist/minesweeper-macos-arm64.dmg"
+dmg="$PWD/dist/minecrash-macos-arm64.dmg"
 mkdir -p "$PWD/dist"
 cmake --install build/release --prefix "$stage"
 
@@ -40,5 +40,5 @@ fi
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
 ln -s /Applications "$stage/Applications"
-hdiutil create -volname Minesweeper -srcfolder "$stage" -format UDZO "$dmg"
+hdiutil create -volname Minecrash -srcfolder "$stage" -format UDZO "$dmg"
 hdiutil verify "$dmg"

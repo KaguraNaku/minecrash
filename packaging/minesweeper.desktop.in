@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Minesweeper
+Name=Minecrash
 Name[zh_CN]=扫雷
 Name[zh_TW]=掃雷
 Name[ja]=マインスイーパー
-Exec=minesweeper
-Icon=minesweeper
+Exec=@game_binary@
+Icon=@game_binary@
 Terminal=false
 Categories=Game;LogicGame;

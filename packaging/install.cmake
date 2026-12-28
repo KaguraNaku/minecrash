@@ -1,5 +1,15 @@
 include(GNUInstallDirs)
 
+set(game_binary "minesweeper")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    option(MINECRASH_NATIVE_PACKAGE "Use the Minecrash name for distro packages" OFF)
+    if(MINECRASH_NATIVE_PACKAGE)
+        # The AUR's unrelated minesweeper package owns /usr/bin/minesweeper.
+        set(game_binary "minecrash")
+        set_target_properties(minesweeper PROPERTIES OUTPUT_NAME "${game_binary}")
+    endif()
+endif()
+
 set(runtime_dir "${CMAKE_INSTALL_BINDIR}")
 if(WIN32)
     set(runtime_dir ".")
@@ -7,7 +17,7 @@ if(WIN32)
 elseif(APPLE)
     set(notice_dir "minesweeper.app/Contents/Resources/licenses")
 else()
-    set(notice_dir "${CMAKE_INSTALL_DATADIR}/doc/minesweeper/licenses")
+    set(notice_dir "${CMAKE_INSTALL_DATADIR}/doc/${game_binary}/licenses")
 endif()
 
 install(TARGETS minesweeper
@@ -28,13 +38,17 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    install(FILES "${CMAKE_CURRENT_LIST_DIR}/minesweeper.desktop"
+    configure_file("${CMAKE_CURRENT_LIST_DIR}/minesweeper.desktop.in"
+        "${game_binary}.desktop" @ONLY)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${game_binary}.desktop"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
     install(FILES "${CMAKE_CURRENT_LIST_DIR}/minesweeper.svg"
-        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+        RENAME "${game_binary}.svg")
 
     set(CPACK_GENERATOR DEB)
-    set(CPACK_PACKAGE_NAME "minesweeper")
+    set(CPACK_PACKAGE_NAME "${game_binary}")
+    file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/version" CPACK_PACKAGE_VERSION LIMIT_COUNT 1)
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Desktop Minesweeper game built with Qt 6 Widgets")
     set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/KaguraNaku/minecrash")
     set(CPACK_DEBIAN_PACKAGE_MAINTAINER "KaguraNaku <97681505+KaguraNaku@users.noreply.github.com>")

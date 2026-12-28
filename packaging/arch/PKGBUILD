@@ -1,0 +1,23 @@
+# Build from a clean checkout exported by the release workflow.
+pkgname=minecrash
+pkgver=$(<"$startdir/packaging/version")
+pkgrel=1
+pkgdesc='Classic Minesweeper built with Qt 6 Widgets'
+arch=('x86_64')
+url='https://github.com/KaguraNaku/minecrash'
+license=('GPL-3.0-or-later')
+depends=('glibc' 'libgcc' 'libstdc++' 'qt6-base')
+makedepends=('cmake' 'ninja' 'qt6-tools')
+optdepends=('qt6-translations: localized Qt dialogs')
+options=('!debug')
+
+build() {
+    cmake -S "$startdir" -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr \
+        -DMINECRASH_NATIVE_PACKAGE=ON
+    cmake --build "$srcdir/build" --parallel 4
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}

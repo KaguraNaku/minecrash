@@ -23,33 +23,76 @@ concurrency:
 
 jobs:
   deb:
-    name: Ubuntu 26.04 · amd64 · DEB
-    runs-on: ubuntu-26.04
+    name: ${{ matrix.distro }} · amd64 · DEB
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
-    env:
-      CXX: g++-16
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: Ubuntu 26.04
+            image: ubuntu:26.04
+            revision: 1ubuntu26.04
+          - distro: Debian testing / sid
+            image: debian:testing-slim
+            revision: 1debian.testing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the toolchain
+      - name: Build and inspect the native DEB
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends g++-16 ninja-build dpkg-dev \
-            qt6-base-dev qt6-tools-dev qt6-l10n-tools
-      - name: Build and inspect the Debian package
+          mkdir -p dist
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/dist" -w /src \
+            ${{ matrix.image }} bash packaging/deb.sh ${{ matrix.revision }}
+      - name: Resolve runtime dependencies in clean images
         run: |
-          cmake --preset release
-          cmake --build --preset release
-          version="0~git${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}.g${GITHUB_SHA:0:8}"
-          cpack --config build/release/CPackConfig.cmake -G DEB -B dist \
-            -D "CPACK_DEBIAN_PACKAGE_VERSION=$version"
-          dpkg-deb --info dist/*.deb
-          dpkg-deb --contents dist/*.deb
+          images=(${{ matrix.image }})
+          if [[ ${{ matrix.image }} == debian:* ]]; then
+            images+=(debian:sid-slim)
+          fi
+          for image in "${images[@]}"; do
+            docker run --rm -v "$PWD/dist:/dist:ro" "$image" sh -ec \
+              'apt-get update && apt-get -s install --no-install-recommends /dist/*.deb'
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
           path: dist/*.deb
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux · x86_64 · pacman
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 25
+    steps:
+      - name: Install the toolchain
+        run: pacman -Syu --noconfirm --needed git cmake ninja qt6-base qt6-tools
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build as an unprivileged user and inspect the package
+        shell: bash
+        run: |
+          useradd -m builder
+          git -c safe.directory="$PWD" archive HEAD | runuser -u builder -- bsdtar -xf - -C /home/builder
+          mkdir -p dist
+          (
+            cd /home/builder
+            cp packaging/arch/PKGBUILD .
+            runuser -u builder -- makepkg --noconfirm
+          )
+          cp /home/builder/minecrash-*.pkg.tar.zst dist/
+          pacman -Qip dist/*.pkg.tar.zst
+          pacman -Qlp dist/*.pkg.tar.zst | tee package-files
+          grep -F '/usr/bin/minecrash' package-files
+          grep -F '/usr/share/applications/minecrash.desktop' package-files
+          grep -F '/usr/share/icons/hicolor/scalable/apps/minecrash.svg' package-files
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/*.pkg.tar.zst
           if-no-files-found: error
 
   appimage:
