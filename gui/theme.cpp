@@ -21,8 +21,8 @@ QString Theme::styleSheet() const {
     }
     QScrollArea::corner { background: %4; }
     )")
-        .arg(window.text.name(), window.background.name(), window.dimensions.name(),
-             window.panel.name(), window.panelBorder.name());
+                        .arg(window.text.name(), window.background.name(), window.dimensions.name(),
+                             window.panel.name(), window.panelBorder.name());
     sheet += QStringLiteral(R"(
     QScrollBar { background: %1; border: none; border-radius: 5px; }
     QScrollBar:vertical { width: 10px; }
@@ -34,8 +34,8 @@ QString Theme::styleSheet() const {
     QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
     QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
     )")
-        .arg(window.scrollTrack.name(), window.scrollHandle.name(),
-             window.scrollHandleHover.name());
+                 .arg(window.scrollTrack.name(), window.scrollHandle.name(),
+                      window.scrollHandleHover.name());
     sheet += QStringLiteral(R"(
     QPushButton {
         background: %1;
@@ -50,15 +50,16 @@ QString Theme::styleSheet() const {
     QPushButton#help, QPushButton#language { border-radius: 17px; padding: 0; font-size: 18px; }
     QPushButton#language::menu-indicator { image: none; width: 0; height: 0; }
     )")
-        .arg(window.button.name(), window.buttonText.name());
-    sheet += QStringLiteral(R"(
+                 .arg(window.button.name(), window.buttonText.name());
+    sheet +=
+        QStringLiteral(R"(
     QMenu { background: %1; border: 1px solid %2; padding: 5px; }
     QMenu::item { padding: 8px 22px 8px 32px; border-radius: 6px; }
     QMenu::item:selected { background: %3; }
     QMenu::item:checked { color: %4; font-weight: bold; }
     QMenu::separator { height: 1px; background: %2; margin: 4px 8px; }
     )")
-        .arg(window.panel.name(), window.border.name(), window.hover.name(), accent.name());
+            .arg(window.panel.name(), window.border.name(), window.hover.name(), accent.name());
     sheet += QStringLiteral(R"(
     QPushButton#face { background: transparent; border-radius: 25px; padding: 0; }
     QPushButton:hover, QPushButton#level:hover, QPushButton#face:hover {
@@ -69,8 +70,8 @@ QString Theme::styleSheet() const {
     QPushButton#level:checked, QPushButton#accept { background: %4; color: %5; }
     QPushButton#accept:hover { background: %6; }
     )")
-        .arg(window.hover.name(), window.hoverText.name(), window.pressed.name(), accent.name(),
-             window.onAccent.name(), window.accentHover.name());
+                 .arg(window.hover.name(), window.hoverText.name(), window.pressed.name(),
+                      accent.name(), window.onAccent.name(), window.accentHover.name());
     sheet += QStringLiteral(R"(
     QPushButton#accept:disabled, QPushButton#step:disabled { background: %1; color: %2; }
     QSpinBox:disabled { color: %2; }
@@ -78,9 +79,10 @@ QString Theme::styleSheet() const {
     QLabel#stat { font-size: 25px; font-weight: bold; }
     QLabel#status { color: %4; font-size: 13px; }
     )")
-        .arg(window.field.name(), window.disabledText.name(), window.focus.name(),
-             window.status.name());
-    sheet += QStringLiteral(R"(
+                 .arg(window.field.name(), window.disabledText.name(), window.focus.name(),
+                      window.status.name());
+    sheet +=
+        QStringLiteral(R"(
     QSpinBox {
         border: 1px solid %1;
         background: %2;
@@ -91,8 +93,8 @@ QString Theme::styleSheet() const {
     QSpinBox:focus { border-color: %4; }
     QToolTip { background: %5; color: %6; border: 1px solid %7; padding: 4px; }
     )")
-        .arg(window.border.name(), window.field.name(), window.selection.name(), accent.name(),
-             window.tooltip.name(), window.hoverText.name(), window.tooltipBorder.name());
+            .arg(window.border.name(), window.field.name(), window.selection.name(), accent.name(),
+                 window.tooltip.name(), window.hoverText.name(), window.tooltipBorder.name());
     return sheet;
 }
 

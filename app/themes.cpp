@@ -74,14 +74,29 @@ std::optional<QString> readPalette(const QJsonObject& object, Theme& theme) {
 
     auto& w = theme.window;
     root.take("window").read({
-        {"text", w.text}, {"background", w.background}, {"dimensions", w.dimensions},
-        {"panel", w.panel}, {"panelBorder", w.panelBorder}, {"scrollTrack", w.scrollTrack},
-        {"scrollHandle", w.scrollHandle}, {"scrollHandleHover", w.scrollHandleHover},
-        {"button", w.button}, {"buttonText", w.buttonText}, {"hover", w.hover},
-        {"hoverText", w.hoverText}, {"pressed", w.pressed}, {"onAccent", w.onAccent},
-        {"accentHover", w.accentHover}, {"field", w.field}, {"border", w.border},
-        {"disabledText", w.disabledText}, {"focus", w.focus}, {"status", w.status},
-        {"error", w.error}, {"selection", w.selection}, {"tooltip", w.tooltip},
+        {"text", w.text},
+        {"background", w.background},
+        {"dimensions", w.dimensions},
+        {"panel", w.panel},
+        {"panelBorder", w.panelBorder},
+        {"scrollTrack", w.scrollTrack},
+        {"scrollHandle", w.scrollHandle},
+        {"scrollHandleHover", w.scrollHandleHover},
+        {"button", w.button},
+        {"buttonText", w.buttonText},
+        {"hover", w.hover},
+        {"hoverText", w.hoverText},
+        {"pressed", w.pressed},
+        {"onAccent", w.onAccent},
+        {"accentHover", w.accentHover},
+        {"field", w.field},
+        {"border", w.border},
+        {"disabledText", w.disabledText},
+        {"focus", w.focus},
+        {"status", w.status},
+        {"error", w.error},
+        {"selection", w.selection},
+        {"tooltip", w.tooltip},
         {"tooltipBorder", w.tooltipBorder},
     });
 
@@ -89,27 +104,48 @@ std::optional<QString> readPalette(const QJsonObject& object, Theme& theme) {
     auto board = root.take("board");
     const auto cover = [&](const QString& key, Theme::BoardStyle::Cover& colors) {
         board.take(key).read({
-            {"top", colors.top}, {"bottom", colors.bottom}, {"border", colors.border},
+            {"top", colors.top},
+            {"bottom", colors.bottom},
+            {"border", colors.border},
         });
     };
     cover("covered", b.covered);
     cover("hovered", b.hovered);
     board.take("digits").read({
-        {"1", b.digits[1]}, {"2", b.digits[2]}, {"3", b.digits[3]}, {"4", b.digits[4]},
-        {"5", b.digits[5]}, {"6", b.digits[6]}, {"7", b.digits[7]}, {"8", b.digits[8]},
+        {"1", b.digits[1]},
+        {"2", b.digits[2]},
+        {"3", b.digits[3]},
+        {"4", b.digits[4]},
+        {"5", b.digits[5]},
+        {"6", b.digits[6]},
+        {"7", b.digits[7]},
+        {"8", b.digits[8]},
     });
     board.read({
-        {"shadow", b.shadow}, {"pressed", b.pressed}, {"revealed", b.revealed},
-        {"revealedHover", b.revealedHover}, {"gridLine", b.gridLine}, {"frame", b.frame},
-        {"mine", b.mine}, {"loss", b.loss}, {"lossBorder", b.lossBorder},
-        {"wrongFlag", b.wrongFlag}, {"question", b.question}, {"focus", b.focus},
+        {"shadow", b.shadow},
+        {"pressed", b.pressed},
+        {"revealed", b.revealed},
+        {"revealedHover", b.revealedHover},
+        {"gridLine", b.gridLine},
+        {"frame", b.frame},
+        {"mine", b.mine},
+        {"loss", b.loss},
+        {"lossBorder", b.lossBorder},
+        {"wrongFlag", b.wrongFlag},
+        {"question", b.question},
+        {"focus", b.focus},
     });
 
     auto& icons = theme.icons;
     root.take("icons").read({
-        {"highlight", icons.highlight}, {"flag", icons.flag}, {"flagEdge", icons.flagEdge},
-        {"features", icons.features}, {"faceShadow", icons.faceShadow},
-        {"faceTop", icons.faceTop}, {"faceBottom", icons.faceBottom}, {"cheek", icons.cheek},
+        {"highlight", icons.highlight},
+        {"flag", icons.flag},
+        {"flagEdge", icons.flagEdge},
+        {"features", icons.features},
+        {"faceShadow", icons.faceShadow},
+        {"faceTop", icons.faceTop},
+        {"faceBottom", icons.faceBottom},
+        {"cheek", icons.cheek},
     });
     root.read({{"accent", theme.accent}, {"ink", theme.ink}});
     return invalid;

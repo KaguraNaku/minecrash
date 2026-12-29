@@ -14,7 +14,14 @@ struct ThemeInfo {
 };
 
 struct ThemeError {
-    enum class Code { NotFound, ReadFailed, InvalidJson, InvalidField, UnsupportedVersion, DuplicateId };
+    enum class Code {
+        NotFound,
+        ReadFailed,
+        InvalidJson,
+        InvalidField,
+        UnsupportedVersion,
+        DuplicateId
+    };
 
     Code code;
     QString file;

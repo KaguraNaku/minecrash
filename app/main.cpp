@@ -16,12 +16,24 @@ void reportThemeError(const ThemeError& error) {
     using enum ThemeError::Code;
     auto log = qWarning();
     switch (error.code) {
-    case NotFound: log << "Theme not found"; break;
-    case ReadFailed: log << "Cannot read theme (64 KiB maximum)"; break;
-    case InvalidJson: log << "Invalid theme JSON"; break;
-    case InvalidField: log << "Invalid theme field"; break;
-    case UnsupportedVersion: log << "Unsupported theme format"; break;
-    case DuplicateId: log << "Duplicate theme ID"; break;
+    case NotFound:
+        log << "Theme not found";
+        break;
+    case ReadFailed:
+        log << "Cannot read theme (64 KiB maximum)";
+        break;
+    case InvalidJson:
+        log << "Invalid theme JSON";
+        break;
+    case InvalidField:
+        log << "Invalid theme field";
+        break;
+    case UnsupportedVersion:
+        log << "Unsupported theme format";
+        break;
+    case DuplicateId:
+        log << "Duplicate theme ID";
+        break;
     }
     if (!error.file.isEmpty())
         log << error.file;

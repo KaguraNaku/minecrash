@@ -58,9 +58,9 @@ struct Theme {
         QColor wrongFlag{0xffe4df};
         QColor question{0xffdf8b};
         QColor focus{0xffe680};
-        std::array<QColor, 9> digits{
-            Qt::transparent, QColor(0x78c1ff), QColor(0x78e4b0), QColor(0xff838c), QColor(0xb2a1ff),
-            QColor(0xffb163), QColor(0x59e6ee), QColor(0xff98d4), QColor(0xf5f7ff)};
+        std::array<QColor, 9> digits{Qt::transparent,  QColor(0x78c1ff), QColor(0x78e4b0),
+                                     QColor(0xff838c), QColor(0xb2a1ff), QColor(0xffb163),
+                                     QColor(0x59e6ee), QColor(0xff98d4), QColor(0xf5f7ff)};
         QFont::Weight digitWeight = QFont::Black;
         qreal digitScale = 0.60;
         qreal cornerRatio = 0.125;
