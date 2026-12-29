@@ -24,48 +24,45 @@ else()
     set(ext_data_dir "${CMAKE_INSTALL_DATADIR}/minecrash")
 endif()
 
+add_subdirectory(src/backend)
+
 set(CMAKE_AUTOMOC ON)
 qt_add_executable(minesweeper WIN32 MACOSX_BUNDLE
-    board.cpp
-    minesweeper.cpp
-    app/main.cpp
-    app/appearance.cpp
-    app/appearance.h
-    app/custom_board.h
-    app/languages.cpp
-    app/languages.h
-    app/music.cpp
-    app/music.h
-    app/music_engine.h
-    app/theme_file.cpp
-    app/theme_file.h
-    app/themes.cpp
-    app/themes.h
-    gui/art.cpp
-    gui/minefield.cpp
-    gui/minefield.h
-    gui/theme.cpp
-    gui/theme.h
-    gui/window.cpp
-    gui/window.h
+    src/app/main.cpp
+    src/app/appearance.cpp
+    src/app/appearance.h
+    src/app/custom_board.h
+    src/app/languages.cpp
+    src/app/languages.h
+    src/app/music.cpp
+    src/app/music.h
+    src/app/music_engine.h
+    src/app/theme_file.cpp
+    src/app/theme_file.h
+    src/app/themes.cpp
+    src/app/themes.h
+    src/gui/art.cpp
+    src/gui/art.h
+    src/gui/minefield.cpp
+    src/gui/minefield.h
+    src/gui/theme.cpp
+    src/gui/theme.h
+    src/gui/window.cpp
+    src/gui/window.h
 )
-target_include_directories(minesweeper PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(minesweeper PRIVATE Qt6::Widgets)
-if(WIN32)
-    target_link_libraries(minesweeper PRIVATE bcrypt)
-endif()
+target_include_directories(minesweeper PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(minesweeper PRIVATE minecrash_backend Qt6::Widgets)
 
 if(MINESWEEPER_USE_QT_PCH)
     target_precompile_headers(minesweeper PRIVATE
         <QApplication> <QEvent> <QIcon> <QPainter> <QWidget>
     )
-    set_source_files_properties(board.cpp minesweeper.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
 
 if(MINESWEEPER_USE_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
     find_program(CCACHE_EXECUTABLE ccache)
     if(CCACHE_EXECUTABLE)
-        set_property(TARGET minesweeper PROPERTY CXX_COMPILER_LAUNCHER
+        set_property(TARGET minesweeper minecrash_backend PROPERTY CXX_COMPILER_LAUNCHER
             "${CCACHE_EXECUTABLE}" "cache_dir=${CMAKE_CURRENT_BINARY_DIR}/.ccache"
         )
         if(MINESWEEPER_USE_QT_PCH AND NOT CMAKE_DISABLE_PRECOMPILE_HEADERS)
@@ -112,6 +109,7 @@ endif()
 
 if(MINECRASH_BUILD_AUDIO)
     add_subdirectory(plugins/audio)
+    target_include_directories(minecrash_audio PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
     add_dependencies(minesweeper minecrash_audio)
 endif()
 

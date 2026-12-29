@@ -5,8 +5,7 @@ on:
     branches: [main]
     # Workflow-only updates use Public CI. Rebuild installers manually when needed.
     paths:
-      - '**.cpp'
-      - '**.h'
+      - 'src/**'
       - 'translations/**'
       - 'music/**'
       - 'themes/**'
