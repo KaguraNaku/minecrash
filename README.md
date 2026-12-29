@@ -13,8 +13,8 @@ The GUI was written entirely by an LLM. The author handled the backend logic and
 ## Preview
 
 <p align="center">
-  <a href="./preview-normal.png"><img src="./preview-normal.png" width="34%" alt="Minecrash on Normal with a partially cleared 16 × 16 board"></a>
-  <a href="./preview-hard.png"><img src="./preview-hard.png" width="63%" alt="Minecrash on Hard with a failed chord highlighted at row 7, column 11"></a>
+  <a href="./static/preview-normal.png"><img src="./static/preview-normal.png" width="34%" alt="Minecrash on Normal with a partially cleared 16 × 16 board"></a>
+  <a href="./static/preview-hard.png"><img src="./static/preview-hard.png" width="63%" alt="Minecrash on Hard with a failed chord highlighted at row 7, column 11"></a>
 </p>
 
 ## Build & Run
