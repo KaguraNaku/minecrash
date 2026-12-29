@@ -2,46 +2,58 @@
 set -euo pipefail
 export LC_ALL=C
 
-# Inspect the packages without starting the game. The installers for macOS
-# and AppImage have already verified and bundled the staged application.
+# Inspect the Base executable and its optional EXT plugin without starting either.
+if [[ $1 == deb ]]; then
+    for file in dist/minecrash_*.deb dist/minecrash-ext_*.deb; do
+        test "$(dpkg-deb --field "$file" Architecture)" = amd64
+        test "$(dpkg-deb --field "$file" Version)" = "$(<packaging/version)-$2"
+    done
+    dpkg-deb --extract dist/minecrash_*.deb "$RUNNER_TEMP/base"
+    dpkg-deb --extract dist/minecrash-ext_*.deb "$RUNNER_TEMP/ext"
+fi
+
 case "$1" in
-    deb)
-        test "$(dpkg-deb --field dist/*.deb Architecture)" = amd64
-        test "$(dpkg-deb --field dist/*.deb Version)" = "$(<packaging/version)-$2"
-        dpkg-deb --extract dist/*.deb "$RUNNER_TEMP/native"
-        prefix="$RUNNER_TEMP/native/usr"
-        ;;
-    arch)
-        mkdir -p "$RUNNER_TEMP/native"
-        bsdtar -xf dist/*.pkg.tar.zst -C "$RUNNER_TEMP/native"
-        prefix="$RUNNER_TEMP/native/usr"
+    deb|arch)
+        # The Arch workflow has already unpacked both packages here.
+        prefix="$RUNNER_TEMP/base/usr"
+        extra="$RUNNER_TEMP/ext/usr"
+        plugin=$(find "$extra" -name minecrash_audio.so -print -quit)
+        readelf -h "$prefix/bin/minecrash" | grep -F 'X86-64'
+        readelf -h "$plugin" | grep -F 'X86-64'
+        notices="$prefix/share/doc/minecrash/licenses"
+        ext_notices="$extra/share/doc/minecrash-ext/licenses"
         ;;
     appimage)
-        prefix=build/AppDir/usr
+        prefix="$2/AppDir/usr"
+        ext="$2/extra/minecrash-ext"
         readelf -h dist/*.AppImage | grep -F 'X86-64'
+        readelf -h "$prefix/bin/minesweeper" | grep -F 'X86-64'
+        readelf -h "$ext/plugins/minecrash_audio.so" | grep -F 'X86-64'
+        notices="$prefix/share/doc/minesweeper/licenses"
+        ext_notices="$ext/licenses"
         ;;
     windows)
-        unzip -q dist/*.zip -d build/portable
-        objdump -f build/portable/Minesweeper/minesweeper.exe | grep -F 'pei-x86-64'
-        notices=build/portable/Minesweeper/licenses
+        stage=$(mktemp -d "$PWD/build/inspect.XXXXXXXX")
+        unzip -q dist/minecrash-windows-*.zip -d "$stage/base"
+        unzip -q dist/minecrash-ext-windows-*.zip -d "$stage/ext"
+        base="$stage/base/Minesweeper"
+        ext="$stage/ext/Minesweeper/minecrash-ext"
+        objdump -f "$base/minesweeper.exe" | grep -F 'pei-x86-64'
+        objdump -f "$ext/plugins/minecrash_audio.dll" | grep -F 'pei-x86-64'
+        notices="$base/licenses"
+        ext_notices="$ext/licenses"
         ;;
     macos)
-        app=build/macos/minesweeper.app/Contents
+        app="$2/base/minesweeper.app/Contents"
+        ext="$2/extra/minecrash-ext"
         lipo "$app/MacOS/minesweeper" -verify_arch arm64
+        lipo "$ext/plugins/minecrash_audio.dylib" -verify_arch arm64
         notices="$app/Resources/licenses"
+        ext_notices="$ext/licenses"
         ;;
     *)
         echo "Unknown package type: $1" >&2
         exit 2
-        ;;
-esac
-
-case "$1" in
-    deb|arch|appimage)
-        binary=minecrash
-        if [[ $1 == appimage ]]; then binary=minesweeper; fi
-        readelf -h "$prefix/bin/$binary" | grep -F 'X86-64'
-        notices="$prefix/share/doc/$binary/licenses"
         ;;
 esac
 
@@ -52,3 +64,7 @@ for name in LICENSE minesweeper-notice.txt qt-notice.txt LGPL-3.0-only.txt GCC-e
     fi
 done
 cmp LICENSE "$notices/LICENSE"
+if [[ ! -s "$ext_notices/qt-ext-notice.txt" ]]; then
+    echo 'Missing or empty EXT notice' >&2
+    exit 1
+fi

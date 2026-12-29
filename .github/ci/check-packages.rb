@@ -8,20 +8,27 @@ if ENV['GITHUB_REF_TYPE'] == 'tag' && ENV.fetch('GITHUB_REF_NAME') != "v#{versio
   abort 'The selected tag does not match packaging/version'
 end
 
-expected = [
-  "minecrash_#{version}-1ubuntu26.04_amd64.deb",
-  "minecrash_#{version}-1debian.testing_amd64.deb",
-  "minecrash-#{version}-1-x86_64.pkg.tar.zst",
-  'minecrash-linux-x86_64.AppImage',
-  'minecrash-windows-x86_64.zip',
-  'minecrash-macos-arm64.dmg'
-]
+expected = %w[minecrash minecrash-ext].flat_map do |package|
+  [
+    "#{package}_#{version}-2ubuntu26.04_amd64.deb",
+    "#{package}_#{version}-2debian.testing_amd64.deb",
+    "#{package}-#{version}-2-x86_64.pkg.tar.zst"
+  ]
+end
+expected.concat(%w[
+  minecrash-linux-x86_64.AppImage
+  minecrash-ext-linux-x86_64.tar.gz
+  minecrash-windows-x86_64.zip
+  minecrash-ext-windows-x86_64.zip
+  minecrash-macos-arm64.dmg
+  minecrash-ext-macos-arm64.zip
+])
 
 run = JSON.parse($stdin.read)
 artifacts = run.fetch('artifacts')
 names = artifacts.map { |artifact| artifact.fetch('name') }
 unless run.fetch('total_count') == expected.size && names.sort == expected.sort
-  abort "Expected exactly six packages for #{version}. Missing: #{expected - names}. Extra: #{names - expected}."
+  abort "Expected #{expected.size} packages for #{version}. Missing: #{expected - names}. Extra: #{names - expected}."
 end
 
 puts "### Minecrash #{version} candidate at `#{ENV.fetch('GITHUB_SHA')}`"

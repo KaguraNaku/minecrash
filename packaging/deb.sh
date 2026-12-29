@@ -1,19 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build inside the target distribution so dpkg-shlibdeps sees its own Qt and GCC.
+# Build both components together so the Qt and GCC ABIs match.
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends cmake g++-16 ninja-build dpkg-dev file \
-    qt6-base-dev qt6-tools-dev qt6-l10n-tools
+    qt6-base-dev qt6-tools-dev qt6-l10n-tools qt6-multimedia-dev
 export CXX=g++-16
-cmake --preset release -B /tmp/build -DMINECRASH_NATIVE_PACKAGE=ON
+cmake --preset packages -B /tmp/build -DMINECRASH_NATIVE_PACKAGE=ON
 cmake --build /tmp/build --parallel 4
 cpack --config /tmp/build/CPackConfig.cmake -G DEB -B /dist \
     -D "CPACK_DEBIAN_PACKAGE_RELEASE=$1"
-dpkg-deb --info /dist/*.deb
-dpkg-deb --contents /dist/*.deb
-dpkg-deb --extract /dist/*.deb /tmp/package
-test -x /tmp/package/usr/bin/minecrash
-grep -Fx 'Exec=minecrash' /tmp/package/usr/share/applications/minecrash.desktop
-test -s /tmp/package/usr/share/icons/hicolor/scalable/apps/minecrash.svg
+
+base=(/dist/minecrash_*.deb)
+ext=(/dist/minecrash-ext_*.deb)
+for pkg in "${base[@]}" "${ext[@]}"; do
+    dpkg-deb --info "$pkg"
+    dpkg-deb --contents "$pkg"
+done
+version=$(dpkg-deb -f "${base[0]}" Version)
+[[ $(dpkg-deb -f "${ext[0]}" Version) == "$version" ]]
+base_deps=$(dpkg-deb -f "${base[0]}" Depends)
+ext_deps=$(dpkg-deb -f "${ext[0]}" Depends)
+[[ $base_deps != *multimedia* && $base_deps != *minecrash-ext* ]]
+[[ $ext_deps == *"minecrash (= $version)"* && $ext_deps == *libqt6multimedia* ]]
+dpkg-deb --extract "${base[0]}" /tmp/base
+dpkg-deb --extract "${ext[0]}" /tmp/ext
+bash packaging/check-native.sh /tmp/base /tmp/ext

@@ -32,6 +32,8 @@ struct ThemeFile {
     QJsonObject settings;
 };
 
+// Portable EXT lives beside the executable, .app or AppImage.
+[[nodiscard]] QString extensionDirectory();
 [[nodiscard]] QStringList themeFiles(const QString& category);
 [[nodiscard]] std::expected<ThemeFile, ThemeError> readThemeFile(const QString& path);
 void reportThemeError(const ThemeError& error);

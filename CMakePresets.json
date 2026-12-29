@@ -24,6 +24,16 @@
                 "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_AUTOGEN_PARALLEL": "4"
             }
+        },
+        {
+            "name": "packages",
+            "displayName": "Release packages (Base and Ext)",
+            "inherits": "release",
+            "binaryDir": "${sourceDir}/build/packages",
+            "cacheVariables": {
+                "MINECRASH_BUILD_AUDIO": "ON",
+                "MINECRASH_BUILD_CHRISTMAS": "ON"
+            }
         }
     ],
     "buildPresets": [
@@ -35,6 +45,11 @@
         {
             "name": "release",
             "configurePreset": "release",
+            "jobs": 4
+        },
+        {
+            "name": "packages",
+            "configurePreset": "packages",
             "jobs": 4
         }
     ]

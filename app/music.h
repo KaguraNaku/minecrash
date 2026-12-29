@@ -7,7 +7,7 @@ class QPluginLoader;
 
 class Music {
 public:
-    explicit Music(const QString& id);
+    Music(const QString& requested, const QString& themeDefault);
     ~Music();
 
     [[nodiscard]] bool enabled() const { return engine_ != nullptr; }

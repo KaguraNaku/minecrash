@@ -9,6 +9,21 @@ option(MINESWEEPER_USE_CCACHE "Use ccache when available" OFF)
 option(MINECRASH_BUILD_AUDIO "Build the optional music plugin and Solfège theme" OFF)
 option(MINECRASH_BUILD_CHRISTMAS "Include the optional Christmas theme pack" OFF)
 
+include(GNUInstallDirs)
+set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME Base)
+if(WIN32 OR APPLE)
+    set(MINECRASH_PORTABLE_EXT ON)
+else()
+    option(MINECRASH_PORTABLE_EXT "Install EXT next to a portable executable or AppImage" OFF)
+endif()
+if(MINECRASH_PORTABLE_EXT)
+    set(ext_plugin_dir "minecrash-ext/plugins")
+    set(ext_data_dir "minecrash-ext")
+else()
+    set(ext_plugin_dir "${CMAKE_INSTALL_LIBDIR}/minecrash")
+    set(ext_data_dir "${CMAKE_INSTALL_DATADIR}/minecrash")
+endif()
+
 set(CMAKE_AUTOMOC ON)
 qt_add_executable(minesweeper WIN32 MACOSX_BUNDLE
     board.cpp
@@ -84,8 +99,7 @@ set_target_properties(minesweeper PROPERTIES
 target_compile_definitions(minesweeper PRIVATE
     MINECRASH_AUDIO_FILE="minecrash_audio${CMAKE_SHARED_LIBRARY_SUFFIX}"
 )
-if(UNIX AND NOT APPLE)
-    include(GNUInstallDirs)
+if(UNIX AND NOT MINECRASH_PORTABLE_EXT)
     file(RELATIVE_PATH plugin_dir "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}/minecrash")
     file(RELATIVE_PATH data_dir "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_DATADIR}/minecrash")
     target_compile_definitions(minesweeper PRIVATE

@@ -8,6 +8,9 @@ on:
       - '**.cpp'
       - '**.h'
       - 'translations/**'
+      - 'music/**'
+      - 'themes/**'
+      - 'plugins/**'
       - 'CMakeLists.txt'
       - 'CMakePresets.json'
       - 'LICENSE'
@@ -32,15 +35,15 @@ jobs:
         include:
           - distro: Ubuntu 26.04
             image: ubuntu:26.04
-            revision: 1ubuntu26.04
+            revision: 2ubuntu26.04
           - distro: Debian testing / sid
             image: debian:testing-slim
-            revision: 1debian.testing
+            revision: 2debian.testing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build and inspect the native DEB
+      - name: Build and inspect Base and EXT packages
         run: |
           mkdir -p dist
           docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/dist" -w /src \
@@ -54,12 +57,19 @@ jobs:
           fi
           for image in "${images[@]}"; do
             docker run --rm -v "$PWD/dist:/dist:ro" "$image" sh -ec \
-              'apt-get update && apt-get -s install --no-install-recommends /dist/*.deb'
+              'apt-get update
+               apt-get -s install --no-install-recommends /dist/minecrash_*.deb
+               apt-get -s install --no-install-recommends /dist/*.deb'
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
-          path: dist/*.deb
+          path: dist/minecrash_*.deb
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/minecrash-ext_*.deb
           if-no-files-found: error
 
   arch:
@@ -69,32 +79,44 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Install the toolchain
-        run: pacman -Syu --noconfirm --needed git cmake ninja qt6-base qt6-tools
+        run: pacman -Syu --noconfirm --needed git cmake ninja qt6-base qt6-tools qt6-multimedia
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build as an unprivileged user and inspect the package
+      - name: Build as an unprivileged user and inspect both packages
         shell: bash
         run: |
           useradd -m builder
           git -c safe.directory="$PWD" archive HEAD | runuser -u builder -- bsdtar -xf - -C /home/builder
-          mkdir -p dist
           (
-            cd /home/builder
+            cd /home/builder || exit 1
             cp packaging/arch/PKGBUILD .
             runuser -u builder -- makepkg --noconfirm
           )
-          cp /home/builder/minecrash-*.pkg.tar.zst dist/
-          pacman -Qip dist/*.pkg.tar.zst
-          pacman -Qlp dist/*.pkg.tar.zst | tee package-files
-          grep -F '/usr/bin/minecrash' package-files
-          grep -F '/usr/share/applications/minecrash.desktop' package-files
-          grep -F '/usr/share/icons/hicolor/scalable/apps/minecrash.svg' package-files
+          mkdir -p dist/base dist/ext "$RUNNER_TEMP/base" "$RUNNER_TEMP/ext"
+          cp /home/builder/minecrash-[0-9]*.pkg.tar.zst dist/base/
+          cp /home/builder/minecrash-ext-*.pkg.tar.zst dist/ext/
+          pacman -Qip dist/*/*.pkg.tar.zst
+          bsdtar -xf dist/base/*.pkg.tar.zst -C "$RUNNER_TEMP/base"
+          bsdtar -xf dist/ext/*.pkg.tar.zst -C "$RUNNER_TEMP/ext"
+          bash packaging/check-native.sh "$RUNNER_TEMP/base" "$RUNNER_TEMP/ext"
           bash .github/ci/inspect-package.sh arch
+          version=$(awk '$1 == "pkgver" {print $3}' "$RUNNER_TEMP/base/.PKGINFO")
+          grep -Fx "depend = minecrash=$version" "$RUNNER_TEMP/ext/.PKGINFO"
+          grep -Fx 'depend = qt6-multimedia' "$RUNNER_TEMP/ext/.PKGINFO"
+          if grep -Eq '^depend = (minecrash-ext|qt6-multimedia)' "$RUNNER_TEMP/base/.PKGINFO"; then
+            echo 'Base must work without EXT or Qt Multimedia.' >&2
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
-          path: dist/*.pkg.tar.zst
+          path: dist/base/*.pkg.tar.zst
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/ext/*.pkg.tar.zst
           if-no-files-found: error
 
   appimage:
@@ -114,21 +136,28 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends cmake ninja-build curl file \
             desktop-file-utils librsvg2-bin patchelf squashfs-tools qt6-base-dev qt6-tools-dev \
-            qt6-l10n-tools qt6-qpa-plugins qt6-wayland qt6-translations-l10n
-      - name: Build the game
+            qt6-l10n-tools qt6-qpa-plugins qt6-wayland qt6-translations-l10n qt6-multimedia-dev
+      - name: Build the game and portable extension
         run: |
-          cmake --preset release
-          cmake --build --preset release
-      - name: Package the AppImage
+          cmake --preset packages -DMINECRASH_PORTABLE_EXT=ON
+          cmake --build --preset packages
+      - name: Package the AppImage and separate EXT archive
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash packaging/appimage.sh
-      - name: Inspect the AppImage runtime and bundled application
-        run: bash .github/ci/inspect-package.sh appimage
+        run: |
+          stage=$(mktemp -d "$PWD/build/appimage.XXXXXXXX")
+          bash packaging/appimage.sh "$stage"
+          unset GH_TOKEN
+          bash .github/ci/inspect-package.sh appimage "$stage"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
           path: dist/*.AppImage
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/minecrash-ext-linux-*.tar.gz
           if-no-files-found: error
 
   windows:
@@ -150,18 +179,24 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-qt6-base
             mingw-w64-ucrt-x86_64-qt6-tools
-      - name: Build and bundle the EXE, Qt plugins and runtime DLLs
+            mingw-w64-ucrt-x86_64-qt6-multimedia
+      - name: Bundle the game and EXT runtime separately
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          cmake --preset release
-          cmake --build --preset release
+          cmake --preset packages
+          cmake --build --preset packages
           bash packaging/windows.sh
           bash .github/ci/inspect-package.sh windows
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
-          path: dist/*.zip
+          path: dist/minecrash-windows-*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/minecrash-ext-windows-*.zip
           if-no-files-found: error
 
   macos:
@@ -173,24 +208,31 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the toolchain
-        run: brew install gcc qtbase qttools ninja
-      - name: Build and bundle the app
+        run: brew install gcc qtbase qttools qtmultimedia ninja
+      - name: Build the signed app and separate EXT archive
         run: |
-          export CXX="$(brew --prefix gcc)/bin/g++-16"
+          CXX="$(brew --prefix gcc)/bin/g++-16"
+          export CXX
           # Qt resolves components relative to Qt6Config.cmake. Homebrew links
-          # both qtbase and qttools into a single shared CMake package tree.
-          cmake --preset release -DCMAKE_PREFIX_PATH="$(brew --prefix)"
-          cmake --build --preset release
-          bash packaging/macos.sh
-          bash .github/ci/inspect-package.sh macos
+          # Qt modules into a single shared CMake package tree.
+          cmake --preset packages -DCMAKE_PREFIX_PATH="$(brew --prefix)"
+          cmake --build --preset packages
+          stage=$(mktemp -d "$PWD/build/macos.XXXXXXXX")
+          bash packaging/macos.sh "$stage"
+          bash .github/ci/inspect-package.sh macos "$stage"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
           path: dist/*.dmg
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: dist/minecrash-ext-macos-*.zip
+          if-no-files-found: error
 
   manifest:
-    name: Verify all six packages
+    name: Verify all six Base and six EXT packages
     needs: [deb, arch, appimage, windows, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

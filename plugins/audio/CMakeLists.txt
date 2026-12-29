@@ -13,7 +13,7 @@ if(CMAKE_CONFIGURATION_TYPES)
     string(APPEND app_dir "/$<CONFIG>")
 endif()
 if(APPLE)
-    set(plugin_output "${app_dir}/minesweeper.app/Contents/PlugIns")
+    set(plugin_output "${app_dir}/minecrash-ext/plugins")
 else()
     set(plugin_output "${app_dir}/plugins")
 endif()
@@ -27,15 +27,7 @@ set_target_properties(minecrash_audio PROPERTIES
     CXX_EXTENSIONS OFF
 )
 
-# macOS installs the plugin as part of the application bundle.
-if(NOT APPLE)
-    if(WIN32)
-        set(plugin_destination "plugins")
-    else()
-        set(plugin_destination "${CMAKE_INSTALL_LIBDIR}/minecrash")
-    endif()
-    install(TARGETS minecrash_audio
-        LIBRARY DESTINATION "${plugin_destination}" COMPONENT Audio
-        RUNTIME DESTINATION "${plugin_destination}" COMPONENT Audio
-    )
-endif()
+install(TARGETS minecrash_audio
+    LIBRARY DESTINATION "${ext_plugin_dir}" COMPONENT Ext
+    RUNTIME DESTINATION "${ext_plugin_dir}" COMPONENT Ext
+)
