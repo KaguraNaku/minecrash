@@ -34,6 +34,10 @@ jobs:
           - distro: Ubuntu 26.04
             image: ubuntu:26.04
             revision: 2ubuntu26.04
+          - distro: Debian 13 (trixie)
+            image: debian:trixie-slim
+            builder: gcc:16.2.0-trixie
+            revision: 2debian13
           - distro: Debian testing / sid
             image: debian:testing-slim
             revision: 2debian.testing
@@ -46,19 +50,17 @@ jobs:
         run: |
           mkdir -p dist
           docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/dist" -w /src \
-            ${{ matrix.image }} bash packaging/deb.sh ${{ matrix.revision }}
+            ${{ matrix.builder || matrix.image }} bash packaging/deb.sh ${{ matrix.revision }}
           bash .github/ci/inspect-package.sh deb ${{ matrix.revision }}
       - name: Resolve runtime dependencies in clean images
         run: |
           images=(${{ matrix.image }})
-          if [[ ${{ matrix.image }} == debian:* ]]; then
+          if [[ ${{ matrix.image }} == debian:testing-slim ]]; then
             images+=(debian:sid-slim)
           fi
           for image in "${images[@]}"; do
-            docker run --rm -v "$PWD/dist:/dist:ro" "$image" sh -ec \
-              'apt-get update
-               apt-get -s install --no-install-recommends /dist/minecrash_*.deb
-               apt-get -s install --no-install-recommends /dist/*.deb'
+            docker run --rm -i -v "$PWD/dist:/dist:ro" "$image" \
+              bash -s < .github/ci/check-deb-install.sh
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -238,7 +240,7 @@ jobs:
           if-no-files-found: error
 
   manifest:
-    name: Verify all six Base and six EXT packages
+    name: Verify all seven Base and seven EXT packages
     needs: [deb, arch, appimage, windows, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

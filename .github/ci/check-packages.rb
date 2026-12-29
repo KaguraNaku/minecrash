@@ -11,6 +11,7 @@ end
 expected = %w[minecrash minecrash-ext].flat_map do |package|
   [
     "#{package}_#{version}-2ubuntu26.04_amd64.deb",
+    "#{package}_#{version}-2debian13_amd64.deb",
     "#{package}_#{version}-2debian.testing_amd64.deb",
     "#{package}-#{version}-2-x86_64.pkg.tar.zst"
   ]
