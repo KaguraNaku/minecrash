@@ -64,13 +64,16 @@ jobs:
 
       - name: Build with the optional EXT components
         run: |
+          git submodule update --init --checkout -- ext
+          git ls-files --recurse-submodules -z -- 'ext/*.cpp' 'ext/*.h' |
+            xargs -0 -r clang-format-22 --dry-run --Werror --style=file:.github/ci/clang-format --
           sudo apt-get install -y --no-install-recommends qt6-multimedia-dev
           cmake --preset packages -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build --preset packages
 
       - name: Analyze production C++ and reject changes to tracked files
         run: |
-          git ls-files -z -- '*.cpp' | xargs -0 -n 1 -P 2 clang-tidy-22 -p build/packages \
+          git ls-files --recurse-submodules -z -- '*.cpp' | xargs -0 -n 1 -P 2 clang-tidy-22 -p build/packages \
             --checks='-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,bugprone-use-after-move,bugprone-dangling-handle,performance-move-const-arg' \
             --warnings-as-errors='*' --quiet
           git diff --exit-code HEAD

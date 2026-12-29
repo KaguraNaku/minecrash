@@ -13,8 +13,8 @@ GUI 由 LLM 全权编写，作者负责后端逻辑和试玩。
 ## Preview
 
 <p align="center">
-  <a href="./preview-normal.png"><img src="./preview-normal.png" width="34%" alt="Minecrash 中级模式，16 × 16 的棋盘上已翻开部分格子"></a>
-  <a href="./preview-hard.png"><img src="./preview-hard.png" width="63%" alt="Minecrash 高级模式，第 7 行第 11 列快速开格失败，触发位置以红色高亮"></a>
+  <a href="./static/preview-normal.png"><img src="./static/preview-normal.png" width="34%" alt="Minecrash 中级模式，16 × 16 的棋盘上已翻开部分格子"></a>
+  <a href="./static/preview-hard.png"><img src="./static/preview-hard.png" width="63%" alt="Minecrash 高级模式，第 7 行第 11 列快速开格失败，触发位置以红色高亮"></a>
 </p>
 
 ## Build & Run
@@ -28,6 +28,15 @@ GUI 由 LLM 全权编写，作者负责后端逻辑和试玩。
 cmake --preset release
 cmake --build --preset release
 ./build/release/minesweeper
+```
+
+想听音乐、换圣诞主题的话，再装个 Qt 6 Multimedia，把 [EXT](https://github.com/KaguraNaku/minecrash-ext) 拉下来就行。
+
+```bash
+git submodule update --init -- ext
+cmake --preset packages
+cmake --build --preset packages
+./build/packages/minesweeper
 ```
 
 ## How to Play
