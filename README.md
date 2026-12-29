@@ -30,6 +30,15 @@ cmake --build --preset release
 ./build/release/minesweeper
 ```
 
+For music and the Christmas theme, install Qt 6 Multimedia and pull in [EXT](https://github.com/KaguraNaku/minecrash-ext).
+
+```bash
+git submodule update --init -- ext
+cmake --preset packages
+cmake --build --preset packages
+./build/packages/minesweeper
+```
+
 ## How to Play
 
 It plays much like Minesweeper on Windows or KMines on KDE.

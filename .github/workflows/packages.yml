@@ -7,9 +7,8 @@ on:
     paths:
       - 'src/**'
       - 'translations/**'
-      - 'music/**'
-      - 'themes/**'
-      - 'plugins/**'
+      - '.gitmodules'
+      - 'ext'
       - 'CMakeLists.txt'
       - 'CMakePresets.json'
       - 'LICENSE'
@@ -42,6 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - name: Build and inspect Base and EXT packages
         run: |
           mkdir -p dist
@@ -82,11 +82,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - name: Build as an unprivileged user and inspect both packages
         shell: bash
         run: |
           useradd -m builder
           git -c safe.directory="$PWD" archive HEAD | runuser -u builder -- bsdtar -xf - -C /home/builder
+          # git archive only exports the parent tree. Export the pinned EXT checkout as well.
+          git -c safe.directory="$PWD/ext" -C ext archive --prefix=ext/ HEAD |
+            runuser -u builder -- bsdtar -xf - -C /home/builder
           (
             cd /home/builder || exit 1
             cp packaging/arch/PKGBUILD .
@@ -130,6 +134,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - name: Install Qt and packaging tools
         run: |
           apt-get update
@@ -167,6 +172,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
           msystem: UCRT64
@@ -206,6 +212,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - name: Install the toolchain
         run: brew install gcc qtbase qttools qtmultimedia ninja
       - name: Build the signed app and separate EXT archive

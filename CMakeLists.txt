@@ -107,13 +107,15 @@ if(UNIX AND NOT MINECRASH_PORTABLE_EXT)
     )
 endif()
 
-if(MINECRASH_BUILD_AUDIO)
-    add_subdirectory(plugins/audio)
-    target_include_directories(minecrash_audio PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    add_dependencies(minesweeper minecrash_audio)
-endif()
-
 if(MINECRASH_BUILD_AUDIO OR MINECRASH_BUILD_CHRISTMAS)
-    include(packaging/themes.cmake)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ext/CMakeLists.txt")
+        message(FATAL_ERROR
+            "Minecrash EXT is missing. Run 'git submodule update --init -- ext' "
+            "from the repository root, or disable MINECRASH_BUILD_AUDIO and MINECRASH_BUILD_CHRISTMAS.")
+    endif()
+    add_subdirectory(ext)
+    if(TARGET minecrash_audio)
+        target_include_directories(minecrash_audio PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    endif()
 endif()
 include(packaging/install.cmake)
