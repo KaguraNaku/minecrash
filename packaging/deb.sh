@@ -3,10 +3,19 @@ set -euo pipefail
 
 # Build both components together so the Qt and GCC ABIs match.
 export DEBIAN_FRONTEND=noninteractive
+packages=(cmake ninja-build dpkg-dev file qt6-base-dev qt6-tools-dev qt6-l10n-tools qt6-multimedia-dev)
+if [[ $1 == *debian13 ]]; then
+    # The GCC image supplies C++26, but stock Trixie only ships libstdc++ 14.
+    # Keep the static C++ symbols private so Qt can use the system runtime.
+    grep -qx 'VERSION_CODENAME=trixie' /etc/os-release
+    export CXX=/usr/local/bin/g++
+    export LDFLAGS='-Wl,--as-needed -static-libstdc++ -Wl,--exclude-libs,libstdc++.a'
+else
+    packages+=(g++-16)
+    export CXX=g++-16
+fi
 apt-get update
-apt-get install -y --no-install-recommends cmake g++-16 ninja-build dpkg-dev file \
-    qt6-base-dev qt6-tools-dev qt6-l10n-tools qt6-multimedia-dev
-export CXX=g++-16
+apt-get install -y --no-install-recommends "${packages[@]}"
 cmake --preset packages -B /tmp/build -DMINECRASH_NATIVE_PACKAGE=ON
 cmake --build /tmp/build --parallel 4
 cpack --config /tmp/build/CPackConfig.cmake -G DEB -B /dist \
