@@ -14,6 +14,7 @@ enum class Symbol {
     Clock,
     Restart,
     Globe,
+    Palette,
     Smile,
     Surprised,
     Won,

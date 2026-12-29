@@ -28,6 +28,25 @@
     </message>
 </context>
 <context>
+    <name>ThemeNames</name>
+    <message>
+        <source>Default</source>
+        <translation>デフォルト</translation>
+    </message>
+    <message>
+        <source>Christmas</source>
+        <translation>クリスマス</translation>
+    </message>
+    <message>
+        <source>Solfège</source>
+        <translation>ソルフェージュ</translation>
+    </message>
+    <message>
+        <source>Jingle, Bells</source>
+        <translation>ジングルベル</translation>
+    </message>
+</context>
+<context>
     <name>Window</name>
     <message>
         <source>Cancel</source>
@@ -40,6 +59,34 @@
     <message>
         <source>Increase %1</source>
         <translation>%1を増やす</translation>
+    </message>
+    <message>
+        <source>More themes in Minecrash EXT</source>
+        <translation>Minecrash EXT でテーマを追加できます</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>音楽</translation>
+    </message>
+    <message>
+        <source>Follow theme</source>
+        <translation>テーマに合わせる</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>オフ</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>テーマ</translation>
+    </message>
+    <message>
+        <source>Could not load the selected theme.</source>
+        <translation>選択したテーマを読み込めませんでした。</translation>
+    </message>
+    <message>
+        <source>Could not play the selected music.</source>
+        <translation>選択した音楽を再生できませんでした。</translation>
     </message>
     <message>
         <source>Easy</source>
@@ -56,6 +103,10 @@
     <message>
         <source>Custom</source>
         <translation>カスタム</translation>
+    </message>
+    <message>
+        <source>Theme (Alt+T)</source>
+        <translation>テーマ (Alt+T)</translation>
     </message>
     <message>
         <source>Language (Alt+L)</source>

@@ -28,6 +28,25 @@
     </message>
 </context>
 <context>
+    <name>ThemeNames</name>
+    <message>
+        <source>Default</source>
+        <translation>預設</translation>
+    </message>
+    <message>
+        <source>Christmas</source>
+        <translation>聖誕節</translation>
+    </message>
+    <message>
+        <source>Solfège</source>
+        <translation>唱名（Solfège）</translation>
+    </message>
+    <message>
+        <source>Jingle, Bells</source>
+        <translation>鈴兒響叮噹</translation>
+    </message>
+</context>
+<context>
     <name>Window</name>
     <message>
         <source>Cancel</source>
@@ -40,6 +59,34 @@
     <message>
         <source>Increase %1</source>
         <translation>增加%1</translation>
+    </message>
+    <message>
+        <source>More themes in Minecrash EXT</source>
+        <translation>安裝 Minecrash EXT 可新增更多主題</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>音樂</translation>
+    </message>
+    <message>
+        <source>Follow theme</source>
+        <translation>跟隨主題</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation>主題</translation>
+    </message>
+    <message>
+        <source>Could not load the selected theme.</source>
+        <translation>無法載入所選主題。</translation>
+    </message>
+    <message>
+        <source>Could not play the selected music.</source>
+        <translation>無法播放所選音樂。</translation>
     </message>
     <message>
         <source>Easy</source>
@@ -56,6 +103,10 @@
     <message>
         <source>Custom</source>
         <translation>自訂</translation>
+    </message>
+    <message>
+        <source>Theme (Alt+T)</source>
+        <translation>主題 (Alt+T)</translation>
     </message>
     <message>
         <source>Language (Alt+L)</source>

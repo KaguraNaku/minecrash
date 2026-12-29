@@ -36,6 +36,27 @@ void flag(QPainter& p, const Theme& theme) {
     p.drawLine(4, 11, 17, 4);
 }
 
+void palette(QPainter& p, const Theme& theme) {
+    QPainterPath rim;
+    rim.moveTo(16, 29);
+    rim.cubicTo(8, 29, 3, 23, 3, 16);
+    rim.cubicTo(3, 8, 9, 3, 17, 3);
+    rim.cubicTo(24, 3, 29, 8, 29, 14);
+    rim.cubicTo(29, 19, 26, 21, 22, 21);
+    rim.lineTo(20, 21);
+    rim.cubicTo(16, 21, 23, 29, 16, 29);
+    p.setPen(QPen(theme.accent, 2.3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(rim);
+    p.setPen(Qt::NoPen);
+    p.setBrush(theme.board.digits[1]);
+    p.drawEllipse(QPointF(9.5, 17), 2.2, 2.2);
+    p.setBrush(theme.accent);
+    p.drawEllipse(QPointF(14, 10), 2.2, 2.2);
+    p.setBrush(theme.icons.flag);
+    p.drawEllipse(QPointF(22, 12), 2.2, 2.2);
+}
+
 void face(QPainter& p, Symbol symbol, const Theme& theme) {
     const auto& colors = theme.icons;
     p.setPen(Qt::NoPen);
@@ -125,6 +146,9 @@ void Art::draw(QPainter& p, Symbol symbol, const QRectF& bounds, const Theme& th
         p.drawEllipse(QPointF(16, 16), 13, 13);
         p.drawEllipse(QPointF(16, 16), 5.5, 13);
         p.drawLine(3, 16, 29, 16);
+        break;
+    case Symbol::Palette:
+        palette(p, theme);
         break;
     default:
         face(p, symbol, theme);

@@ -9,15 +9,22 @@ class Minefield;
 class QAction;
 class QButtonGroup;
 class QLabel;
+class QMenu;
 class QPushButton;
 class QScrollArea;
 struct Theme;
+struct ThemeInfo;
 
 class Window : public QWidget {
     Q_OBJECT
 
 public:
     Window(const Minesweeper& game, const Languages& languages, const Theme& theme);
+    void setThemeChoices(const QList<ThemeInfo>& themes, const QString& themeId,
+                         const QList<ThemeInfo>& music, const QString& musicPreference);
+    void applyTheme();
+    void showThemeError();
+    void showMusicError();
     [[nodiscard]] bool retryStart(const QString& reason);
     void showDifficulty(Minesweeper::Difficulty difficulty);
     void showTime(qint64 seconds);
@@ -27,6 +34,9 @@ public:
 
 signals:
     void languageRequested(const QString& id);
+    void themeMenuRequested();
+    void themeRequested(const QString& id);
+    void musicRequested(const QString& id);
     void restartRequested();
     void difficultyRequested(Minesweeper::Difficulty difficulty);
     void customRequested(CustomBoard config);
@@ -58,6 +68,9 @@ private:
     Minefield* field_;
     QScrollArea* scroll_;
     QButtonGroup* levels_;
+    QLabel* logo_;
+    QLabel* flag_;
+    QLabel* clock_;
     QLabel* title_;
     QLabel* dimensions_;
     QLabel* remaining_;
@@ -65,6 +78,8 @@ private:
     QLabel* status_;
     QPushButton* face_;
     QPushButton* help_;
+    QPushButton* themeButton_;
+    QMenu* musicMenu_;
     QPushButton* language_;
     QPushButton* again_;
     QAction* followSystem_ = nullptr;
