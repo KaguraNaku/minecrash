@@ -2,8 +2,8 @@
 
 #include "art.h"
 #include <QColor>
-#include <QHash>
 #include <QFont>
+#include <QHash>
 #include <QString>
 #include <array>
 

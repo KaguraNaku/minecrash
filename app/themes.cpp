@@ -155,9 +155,9 @@ std::optional<QString> readArtwork(const QJsonObject& artwork, const QDir& dir, 
                                    ReadMode mode) {
     using enum Art::Symbol;
     static const QHash<QString, Art::Symbol> symbols{
-        {"logo", Logo}, {"mine", Mine}, {"flag", Flag}, {"question", Question},
-        {"smile", Smile}, {"surprised", Surprised}, {"won", Won}, {"lost", Lost},
-        {"clock", Clock}, {"restart", Restart}, {"globe", Globe},
+        {"logo", Logo},   {"mine", Mine},           {"flag", Flag},   {"question", Question},
+        {"smile", Smile}, {"surprised", Surprised}, {"won", Won},     {"lost", Lost},
+        {"clock", Clock}, {"restart", Restart},     {"globe", Globe},
     };
     static const QRegularExpression filename(QStringLiteral(R"(\A[\w-]{1,64}\.png\z)"));
     QHash<QString, QIcon> images;
