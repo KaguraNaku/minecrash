@@ -13,16 +13,19 @@ GUI 由 LLM 全权编写，作者负责后端逻辑和试玩。
 ## Preview
 
 <p align="center">
-  <a href="./static/preview-normal.png"><img src="./static/preview-normal.png" width="34%" alt="Minecrash 中级模式，16 × 16 的棋盘上已翻开部分格子"></a>
-  <a href="./static/preview-hard.png"><img src="./static/preview-hard.png" width="63%" alt="Minecrash 高级模式，第 7 行第 11 列快速开格失败，触发位置以红色高亮"></a>
+  <a href="./static/preview-default.png"><img src="./static/preview-default.png" width="34%" alt="默认主题下的 16 × 16 中级棋盘，部分格子已翻开，红旗和问号标出可疑位置"></a>
+  <a href="./static/preview-christmas.png"><img src="./static/preview-christmas.png" width="63%" alt="圣诞主题下的高级棋盘，圣诞树和拐杖糖散布在数字旁，第 7 行第 14 列踩中的礼物盒以红色高亮"></a>
 </p>
+
+左侧为默认主题，右侧为[扩展主题](https://github.com/KaguraNaku/minecrash-ext/tree/main/themes/christmas)。
 
 ## Build & Run
 
-- 支持 C++26 和 `std::inplace_vector` 的编译器及标准库。[v0.1.0 的构建](https://github.com/KaguraNaku/minecrash/actions/runs/52238042554)使用了 GCC 16 和 libstdc++ 16。
+- 支持 C++26 和 `std::inplace_vector` 的编译器及标准库。
 - CMake ≥ 3.25
 - Ninja
 - Qt 6 Widgets & LinguistTools
+- Qt 6 Multimedia（仅构建音频扩展时需要）
 
 ```bash
 cmake --preset release
@@ -30,7 +33,7 @@ cmake --build --preset release
 ./build/release/minesweeper
 ```
 
-想听音乐、换圣诞主题的话，再装个 Qt 6 Multimedia，把 [EXT](https://github.com/KaguraNaku/minecrash-ext) 拉下来就行。
+更多扩展主题在 [Minecrash EXT](https://github.com/KaguraNaku/minecrash-ext)。你也可以参考其中的主题，设计自己的主题。
 
 ```bash
 git submodule update --init -- ext
@@ -41,7 +44,7 @@ cmake --build --preset packages
 
 ## How to Play
 
-玩法和 Windows 上的 Minesweeper 或者 KDE 上的 KMines 差不多。
+玩法和 Windows 上的 Minesweeper 或者 KDE 上的 KMines 类似。
 
 ## Memory Usage Compared with KMines
 

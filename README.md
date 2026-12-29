@@ -13,16 +13,19 @@ The GUI was written entirely by an LLM. The author handled the backend logic and
 ## Preview
 
 <p align="center">
-  <a href="./static/preview-normal.png"><img src="./static/preview-normal.png" width="34%" alt="Minecrash on Normal with a partially cleared 16 × 16 board"></a>
-  <a href="./static/preview-hard.png"><img src="./static/preview-hard.png" width="63%" alt="Minecrash on Hard with a failed chord highlighted at row 7, column 11"></a>
+  <a href="./static/preview-default.png"><img src="./static/preview-default.png" width="34%" alt="Default theme on a 16 × 16 Normal board with numbered cells, flags and question marks"></a>
+  <a href="./static/preview-christmas.png"><img src="./static/preview-christmas.png" width="63%" alt="Christmas theme on Hard with trees, candy canes and the gift box hit at row 7, column 14 highlighted in red"></a>
 </p>
+
+The default theme is on the left and the [Christmas theme](https://github.com/KaguraNaku/minecrash-ext/tree/main/themes/christmas) is on the right.
 
 ## Build & Run
 
-- A C++26 compiler and standard library with support for `std::inplace_vector`. [The v0.1.0 builds](https://github.com/KaguraNaku/minecrash/actions/runs/52238042554) used GCC 16 and libstdc++ 16.
+- A C++26 compiler and standard library with support for `std::inplace_vector`.
 - CMake ≥ 3.25
 - Ninja
 - Qt 6 Widgets & LinguistTools
+- Qt 6 Multimedia (only needed to build the audio plugin)
 
 ```bash
 cmake --preset release
@@ -30,7 +33,7 @@ cmake --build --preset release
 ./build/release/minesweeper
 ```
 
-For music and the Christmas theme, install Qt 6 Multimedia and pull in [EXT](https://github.com/KaguraNaku/minecrash-ext).
+You’ll find more themes in [Minecrash EXT](https://github.com/KaguraNaku/minecrash-ext). You can use any of them as a starting point for your own.
 
 ```bash
 git submodule update --init -- ext
@@ -41,7 +44,7 @@ cmake --build --preset packages
 
 ## How to Play
 
-It plays much like Minesweeper on Windows or KMines on KDE.
+Gameplay is similar to that of Minesweeper on Windows or KMines on KDE.
 
 ## Memory Usage Compared with KMines
 
