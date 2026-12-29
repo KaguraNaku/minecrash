@@ -1,36 +1,34 @@
 #include "minefield.h"
 #include "art.h"
+#include "theme.h"
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QRegion>
 #include <algorithm>
-#include <array>
 
 namespace {
 constexpr int minCellSize = 20;
-const std::array<QColor, 9> digits{Qt::transparent,  QColor(0x78c1ff), QColor(0x78e4b0),
-                                   QColor(0xff838c), QColor(0xb2a1ff), QColor(0xffb163),
-                                   QColor(0x59e6ee), QColor(0xff98d4), QColor(0xf5f7ff)};
 
-void drawCover(QPainter& p, QRectF tile, bool hover, bool down) {
-    const qreal radius = tile.width() * 0.125;
-    const qreal depth = down ? 0 : std::max(1.5, tile.height() * 0.075);
+void drawCover(QPainter& p, QRectF tile, bool hover, bool down, const Theme::BoardStyle& style) {
+    const auto& cover = hover ? style.hovered : style.covered;
+    const qreal radius = tile.width() * style.cornerRatio;
+    const qreal depth = down ? 0 : std::max(1.5, tile.height() * style.depthRatio);
     p.setPen(Qt::NoPen);
-    p.setBrush(QColor(0x2c416b));
+    p.setBrush(style.shadow);
     p.drawRoundedRect(tile, radius, radius);
     tile.adjust(0, 0, 0, -depth);
     QLinearGradient fill(tile.topLeft(), tile.bottomLeft());
-    fill.setColorAt(0, QColor(hover ? 0x759be0 : 0x5877ae));
-    fill.setColorAt(1, QColor(hover ? 0x6186c9 : 0x49669d));
-    p.setPen(QPen(QColor(hover ? 0x9cc5ff : 0x6988bd), 1));
-    p.setBrush(down ? QBrush(QColor(0x354f7c)) : QBrush(fill));
+    fill.setColorAt(0, cover.top);
+    fill.setColorAt(1, cover.bottom);
+    p.setPen(QPen(cover.border, 1));
+    p.setBrush(down ? QBrush(style.pressed) : QBrush(fill));
     p.drawRoundedRect(tile.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
 }
 } // namespace
 
-Minefield::Minefield(const Minesweeper& game) : game_(game) {
+Minefield::Minefield(const Minesweeper& game, const Theme& theme) : game_(game), theme_(theme) {
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     retranslate();
@@ -129,8 +127,8 @@ void Minefield::paintEvent(QPaintEvent* event) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     QFont number = font();
-    number.setWeight(QFont::Black);
-    number.setPixelSize(qRound(side * 0.60));
+    number.setWeight(theme_.board.digitWeight);
+    number.setPixelSize(qRound(side * theme_.board.digitScale));
     p.setFont(number);
     const bool pressingCell = pressed_ >= 0 && pressed_ == hover_ && !keyboard_ &&
                               action_ == Action::LeftClick &&
@@ -144,10 +142,16 @@ void Minefield::paintEvent(QPaintEvent* event) {
             }
         }
     }
+
+    // Keep the frame inside the grid even when the board fills the viewport.
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(theme_.board.frame, 1));
+    p.drawRoundedRect(QRectF(grid).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
 }
 
 void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool down) const {
     const auto& board = game_.getBoard();
+    const auto& style = theme_.board;
     const auto state = game_.getGameState();
     const auto value = board.getCellstate(index);
     const bool showMine = state == GameState::Lost && board.isMine(index);
@@ -160,36 +164,36 @@ void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool do
     if (value == Cellstate::Revealed || (showMine && value != Cellstate::Flagged)) {
         if (triggeredLoss) {
             const qreal stroke = std::clamp(cell.width() * 0.06, 1.5, 3.0);
-            p.setPen(QPen(Qt::white, stroke));
-            p.setBrush(QColor(0xff5965));
+            p.setPen(QPen(style.lossBorder, stroke));
+            p.setBrush(style.loss);
             p.drawRoundedRect(tile.adjusted(1, 1, -1, -1), 4, 4);
         } else {
-            p.setPen(Qt::NoPen);
-            p.setBrush(QColor(showMine ? 0xb5c3da : hover ? 0x2a405f : 0x202f49));
+            p.setPen(QPen(style.gridLine, 1));
+            p.setBrush(showMine ? style.mine : hover ? style.revealedHover : style.revealed);
             p.drawRoundedRect(QRectF(cell).adjusted(0.5, 0.5, -0.5, -0.5), 2, 2);
         }
         if (showMine) {
-            Art::draw(p, Art::Symbol::Mine, icon);
+            Art::draw(p, Art::Symbol::Mine, icon, theme_);
         } else if (const int count = board.getNeighbors(index).first) {
-            p.setPen(triggeredLoss ? QColor(0x14213b) : digits[count]);
+            p.setPen(triggeredLoss ? theme_.ink : style.digits[count]);
             p.drawText(cell, Qt::AlignCenter, QString::number(count));
         }
     } else {
-        drawCover(p, tile, hover, down);
+        drawCover(p, tile, hover, down, style);
         if (value == Cellstate::Flagged) {
-            Art::draw(p, Art::Symbol::Flag, icon.translated(0, -cell.width() * 0.04));
+            Art::draw(p, Art::Symbol::Flag, icon.translated(0, -cell.width() * 0.04), theme_);
             if (state == GameState::Lost && !showMine) {
-                p.setPen(QPen(QColor(0xffe4df), cell.width() * 0.075, Qt::SolidLine, Qt::RoundCap));
+                p.setPen(QPen(style.wrongFlag, cell.width() * 0.075, Qt::SolidLine, Qt::RoundCap));
                 p.drawLine(icon.topLeft(), icon.bottomRight());
                 p.drawLine(icon.topRight(), icon.bottomLeft());
             }
         } else if (value == Cellstate::Questioned) {
-            p.setPen(QColor(0xffdf8b));
+            p.setPen(style.question);
             p.drawText(cell.translated(0, -1), Qt::AlignCenter, QStringLiteral("?"));
         }
     }
     if (!triggeredLoss && keyboard_ && hasFocus() && index == cursor_) {
-        p.setPen(QPen(QColor(0xffe680), 2.5));
+        p.setPen(QPen(style.focus, 2.5));
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(tile.adjusted(1, 1, -1, -1), 4, 4);
     }

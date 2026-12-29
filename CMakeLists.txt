@@ -14,9 +14,13 @@ qt_add_executable(minesweeper WIN32 MACOSX_BUNDLE
     app/custom_board.h
     app/languages.cpp
     app/languages.h
+    app/themes.cpp
+    app/themes.h
     gui/art.cpp
     gui/minefield.cpp
     gui/minefield.h
+    gui/theme.cpp
+    gui/theme.h
     gui/window.cpp
     gui/window.h
 )

@@ -4,11 +4,13 @@
 #include <QWidget>
 #include <optional>
 
+struct Theme;
+
 class Minefield : public QWidget {
     Q_OBJECT
 
 public:
-    explicit Minefield(const Minesweeper& game);
+    Minefield(const Minesweeper& game, const Theme& theme);
     void reset();
     void updateCell(uint16_t index);
     void markLoss(uint16_t index);
@@ -43,6 +45,7 @@ private:
     void drawCell(QPainter& p, uint16_t index, const QRect& cell, bool down) const;
 
     const Minesweeper& game_;
+    const Theme& theme_;
     std::optional<uint16_t> lossCell_;
     int hover_ = -1;
     int pressed_ = -1;

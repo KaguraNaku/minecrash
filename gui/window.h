@@ -11,12 +11,13 @@ class QButtonGroup;
 class QLabel;
 class QPushButton;
 class QScrollArea;
+struct Theme;
 
 class Window : public QWidget {
     Q_OBJECT
 
 public:
-    Window(const Minesweeper& game, const Languages& languages);
+    Window(const Minesweeper& game, const Languages& languages, const Theme& theme);
     [[nodiscard]] bool retryStart(const QString& reason);
     void showDifficulty(Minesweeper::Difficulty difficulty);
     void showTime(qint64 seconds);
@@ -50,6 +51,7 @@ private:
     void updateIndicators();
 
     const Minesweeper& game_;
+    const Theme& theme_;
     const QString systemLanguageName_;
     Difficulty selected_ = Difficulty::Count;
     QWidget* content_;

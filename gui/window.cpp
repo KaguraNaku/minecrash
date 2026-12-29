@@ -2,6 +2,7 @@
 #include "app/languages.h"
 #include "art.h"
 #include "minefield.h"
+#include "theme.h"
 #include <QActionGroup>
 #include <QButtonGroup>
 #include <QDialog>
@@ -27,78 +28,9 @@ namespace {
 constexpr QSize frameSpace(62, 224);
 constexpr QSize compactSize(458, 380);
 
-constexpr auto gameStyle = R"(
-    QWidget {
-        color: #edf3ff;
-        font-size: 14px;
-    }
-    QWidget#window, QDialog { background: #111a2d; }
-    QLabel#title { font-size: 23px; font-weight: 800; }
-    QLabel#dimensions { color: #9faec8; font-size: 12px; }
-    QFrame#levels, QFrame#panel {
-        background: #1b2942;
-        border: 1px solid #2d4060;
-        border-radius: 12px;
-    }
-    QFrame#panel { border-radius: 18px; }
-    QScrollArea, QScrollArea > QWidget > QWidget {
-        border: none;
-        background: transparent;
-    }
-    QScrollArea::corner { background: #1b2942; }
-    QScrollBar { background: #152137; border: none; border-radius: 5px; }
-    QScrollBar:vertical { width: 10px; }
-    QScrollBar:horizontal { height: 10px; }
-    QScrollBar::handle { background: #526c99; border-radius: 5px; }
-    QScrollBar::handle:vertical { min-height: 30px; }
-    QScrollBar::handle:horizontal { min-width: 30px; }
-    QScrollBar::handle:hover { background: #7696cb; }
-    QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
-    QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-    QPushButton {
-        background: #243550;
-        color: #cbdaef;
-        border: 1px solid transparent;
-        border-radius: 8px;
-        padding: 6px 12px;
-        font-weight: 600;
-    }
-    QPushButton#level { background: transparent; padding: 5px 10px; }
-    QPushButton#step { padding: 0; font-size: 18px; }
-    QPushButton#help, QPushButton#language { border-radius: 17px; padding: 0; font-size: 18px; }
-    QPushButton#language::menu-indicator { image: none; width: 0; height: 0; }
-    QMenu { background: #1b2942; border: 1px solid #425675; padding: 5px; }
-    QMenu::item { padding: 8px 22px 8px 32px; border-radius: 6px; }
-    QMenu::item:selected { background: #304663; }
-    QMenu::item:checked { color: #7ae5c6; font-weight: bold; }
-    QMenu::separator { height: 1px; background: #425675; margin: 4px 8px; }
-    QPushButton#face { background: transparent; border-radius: 25px; padding: 0; }
-    QPushButton:hover, QPushButton#level:hover, QPushButton#face:hover {
-        background: #304663;
-        color: white;
-    }
-    QPushButton:pressed, QPushButton#face:pressed { background: #152136; }
-    QPushButton#level:checked, QPushButton#accept { background: #7ae5c6; color: #102738; }
-    QPushButton#accept:hover { background: #a2f5dd; }
-    QPushButton#accept:disabled, QPushButton#step:disabled { background: #202e49; color: #7488a9; }
-    QSpinBox:disabled { color: #7488a9; }
-    QPushButton:focus, QPushButton#level:focus, QPushButton#face:focus { border: 1px solid #ffdf82; }
-    QLabel#stat { font-size: 25px; font-weight: bold; }
-    QLabel#status { color: #abbdd9; font-size: 13px; }
-    QSpinBox {
-        border: 1px solid #425675;
-        background: #202e49;
-        padding: 6px;
-        border-radius: 6px;
-        selection-background-color: #42618e;
-    }
-    QSpinBox:focus { border-color: #7ae5c6; }
-    QToolTip { background: #293b59; color: white; border: 1px solid #52668b; padding: 4px; }
-)";
-
-QLabel* image(Art::Symbol symbol, int side) {
+QLabel* image(Art::Symbol symbol, int side, const Theme& theme) {
     auto* label = new QLabel;
-    label->setPixmap(Art::icon(symbol).pixmap(QSize(side, side)));
+    label->setPixmap(Art::icon(symbol, theme).pixmap(QSize(side, side)));
     return label;
 }
 
@@ -148,14 +80,14 @@ QSpinBox* addNumber(QFormLayout& form, const QString& label) {
 }
 } // namespace
 
-Window::Window(const Minesweeper& game, const Languages& languages)
-    : game_(game), systemLanguageName_(languages.systemLanguageName()), content_(new QWidget),
-      field_(new Minefield(game)), scroll_(new QScrollArea), levels_(new QButtonGroup(this)),
-      title_(new QLabel), dimensions_(new QLabel), remaining_(new QLabel), time_(new QLabel),
-      status_(new QLabel), face_(button({}, "face")), help_(button("?", "help")),
-      language_(button({}, "language")), again_(button({}, "restart")) {
+Window::Window(const Minesweeper& game, const Languages& languages, const Theme& theme)
+    : game_(game), theme_(theme), systemLanguageName_(languages.systemLanguageName()),
+      content_(new QWidget), field_(new Minefield(game, theme)), scroll_(new QScrollArea),
+      levels_(new QButtonGroup(this)), title_(new QLabel), dimensions_(new QLabel),
+      remaining_(new QLabel), time_(new QLabel), status_(new QLabel), face_(button({}, "face")),
+      help_(button("?", "help")), language_(button({}, "language")), again_(button({}, "restart")) {
     setObjectName("window");
-    setStyleSheet(QString::fromLatin1(gameStyle));
+    setStyleSheet(theme_.styleSheet());
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->addWidget(content_);
@@ -165,7 +97,7 @@ Window::Window(const Minesweeper& game, const Languages& languages)
 
     auto* header = new QHBoxLayout;
     header->setSpacing(10);
-    header->addWidget(image(Art::Symbol::Logo, 38));
+    header->addWidget(image(Art::Symbol::Logo, 38, theme_));
     auto* brand = new QVBoxLayout;
     brand->setSpacing(0);
     title_->setObjectName("title");
@@ -207,7 +139,7 @@ Window::Window(const Minesweeper& game, const Languages& languages)
         value->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     }
     auto* left = new QHBoxLayout;
-    left->addWidget(image(Art::Symbol::Flag, 27));
+    left->addWidget(image(Art::Symbol::Flag, 27, theme_));
     left->addWidget(remaining_);
     left->addStretch();
     counters->addLayout(left, 1);
@@ -217,7 +149,7 @@ Window::Window(const Minesweeper& game, const Languages& languages)
     counters->addWidget(face_);
     auto* right = new QHBoxLayout;
     right->addStretch();
-    right->addWidget(image(Art::Symbol::Clock, 24));
+    right->addWidget(image(Art::Symbol::Clock, 24, theme_));
     right->addWidget(time_);
     counters->addLayout(right, 1);
     play->addLayout(counters);
@@ -232,7 +164,7 @@ Window::Window(const Minesweeper& game, const Languages& languages)
     auto* footer = new QHBoxLayout;
     status_->setObjectName("status");
     footer->addWidget(status_, 1);
-    again_->setIcon(Art::icon(Art::Symbol::Restart));
+    again_->setIcon(Art::icon(Art::Symbol::Restart, theme_));
     again_->setIconSize(QSize(18, 18));
     connect(again_, &QPushButton::clicked, this, &Window::restartRequested);
     footer->addWidget(again_);
@@ -249,7 +181,7 @@ Window::Window(const Minesweeper& game, const Languages& languages)
 
 void Window::setupLanguageMenu(const Languages& languages) {
     language_->setFixedSize(34, 34);
-    language_->setIcon(Art::icon(Art::Symbol::Globe));
+    language_->setIcon(Art::icon(Art::Symbol::Globe, theme_));
     language_->setIconSize(QSize(22, 22));
     auto* menu = new QMenu(language_);
     auto* group = new QActionGroup(menu);
@@ -411,6 +343,7 @@ void Window::chooseCustom() {
     const auto selection = [=] {
         return CustomBoard{rows->value(), cols->value(), mines->value()};
     };
+    const auto invalidStyle = theme_.validationErrorStyle();
     const auto updateOptions = [=] {
         const auto config = selection();
         const bool valid = config.valid();
@@ -419,7 +352,7 @@ void Window::chooseCustom() {
         start->setEnabled(valid);
         start->setDefault(valid);
         mines->parentWidget()->setEnabled(maximum.has_value());
-        limit->setStyleSheet(valid ? QString{} : QStringLiteral("color: #ff949e;"));
+        limit->setStyleSheet(valid ? QString{} : invalidStyle);
         limit->setText(maximum ? tr("Mine count range: 1–%1").arg(*maximum)
                                : tr("Choose a larger board to place mines."));
     };
@@ -461,7 +394,7 @@ void Window::updateFace(bool pressing) {
         expression = Art::Symbol::Won;
     if (game_.getGameState() == GameState::Lost)
         expression = Art::Symbol::Lost;
-    face_->setIcon(Art::icon(expression));
+    face_->setIcon(Art::icon(expression, theme_));
 }
 
 void Window::showTime(qint64 seconds) {
@@ -492,10 +425,10 @@ void Window::updateIndicators() {
     updateFace(false);
     const auto state = game_.getGameState();
     if (state == GameState::Won) {
-        status_->setStyleSheet("color: #7ae5c6; font-weight: bold;");
+        status_->setStyleSheet(theme_.winStyle());
         status_->setText(tr("You won! All safe squares are open."));
     } else if (state == GameState::Lost) {
-        status_->setStyleSheet("color: #ff949e; font-weight: bold;");
+        status_->setStyleSheet(theme_.lossStyle());
         if (const auto index = field_->lossCell()) {
             const auto& board = game_.getBoard();
             const auto [row, col] = board.toCoordinate(*index);
