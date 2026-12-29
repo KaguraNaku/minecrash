@@ -49,6 +49,7 @@ void Minefield::retranslate() {
 
 void Minefield::reset() {
     lossCell_.reset();
+    chordMines_.clear();
     pressed_ = -1;
     hover_ = -1;
     cursor_ = 0;
@@ -79,6 +80,9 @@ void Minefield::updateCell(uint16_t index) { update(cellRect(index)); }
 
 void Minefield::markLoss(uint16_t index) {
     lossCell_ = index;
+    const auto& board = game_.getBoard();
+    if (!board.isMine(index))
+        chordMines_ = board.getDetonatedMines(index);
     emit cursorMoved(cellRect(index).center());
 }
 
@@ -155,17 +159,18 @@ void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool do
     const auto state = game_.getGameState();
     const auto value = board.getCellstate(index);
     const bool showMine = state == GameState::Lost && board.isMine(index);
-    const bool triggeredLoss = state == GameState::Lost && lossCell_ == index;
+    const bool highlighted = (state == GameState::Lost && lossCell_ == index) ||
+                             (showMine && std::ranges::contains(chordMines_, index));
     const bool hover = !keyboard_ && hover_ == index && state == GameState::Active;
     const QRectF tile = QRectF(cell).adjusted(1, 1, -1, -1);
     const qreal inset = cell.width() * 0.14;
     const QRectF icon = QRectF(cell).adjusted(inset, inset, -inset, -inset);
 
     if (value == Cellstate::Revealed || (showMine && value != Cellstate::Flagged)) {
-        if (triggeredLoss) {
+        if (highlighted) {
             const qreal stroke = std::clamp(cell.width() * 0.06, 1.5, 3.0);
-            p.setPen(QPen(style.lossBorder, stroke));
-            p.setBrush(style.loss);
+            p.setPen(QPen(showMine ? style.lossBorder : style.loss, stroke));
+            p.setBrush(showMine ? style.loss : style.revealed);
             p.drawRoundedRect(tile.adjusted(1, 1, -1, -1), 4, 4);
         } else {
             p.setPen(QPen(style.gridLine, 1));
@@ -175,7 +180,7 @@ void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool do
         if (showMine) {
             Art::draw(p, Art::Symbol::Mine, icon, theme_);
         } else if (const int count = board.getNeighbors(index).first) {
-            p.setPen(triggeredLoss ? theme_.ink : style.digits[count]);
+            p.setPen(style.digits[count]);
             p.drawText(cell, Qt::AlignCenter, QString::number(count));
         }
     } else {
@@ -197,7 +202,7 @@ void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool do
             Art::draw(p, Art::Symbol::Question, mark, theme_);
         }
     }
-    if (!triggeredLoss && keyboard_ && hasFocus() && index == cursor_) {
+    if (!highlighted && keyboard_ && hasFocus() && index == cursor_) {
         p.setPen(QPen(style.focus, 2.5));
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(tile.adjusted(1, 1, -1, -1), 4, 4);

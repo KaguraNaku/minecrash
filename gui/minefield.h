@@ -2,6 +2,7 @@
 
 #include "minesweeper.h"
 #include <QWidget>
+#include <inplace_vector>
 #include <optional>
 
 struct Theme;
@@ -47,6 +48,7 @@ private:
     const Minesweeper& game_;
     const Theme& theme_;
     std::optional<uint16_t> lossCell_;
+    std::inplace_vector<uint16_t, 8> chordMines_;
     int hover_ = -1;
     int pressed_ = -1;
     Action action_ = Action::LeftClick;
