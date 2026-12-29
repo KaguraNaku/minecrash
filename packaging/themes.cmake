@@ -29,3 +29,8 @@ endfunction()
 if(MINECRASH_BUILD_AUDIO)
     minecrash_add_theme(music/solfege Audio)
 endif()
+if(MINECRASH_BUILD_CHRISTMAS)
+    minecrash_add_theme(themes/christmas Christmas
+        santa.png surprise.png won.png lost.png tree.png cane.png gift.png)
+    minecrash_add_theme(music/christmas Christmas)
+endif()

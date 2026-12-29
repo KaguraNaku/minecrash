@@ -86,6 +86,16 @@ void face(QPainter& p, Symbol symbol, const Theme& theme) {
 } // namespace
 
 void Art::draw(QPainter& p, Symbol symbol, const QRectF& bounds, const Theme& theme) {
+    const auto image = theme.artwork.constFind(symbol);
+    if (image != theme.artwork.constEnd()) {
+        image->paint(&p, bounds.toRect());
+        return;
+    }
+    if (symbol == Symbol::Question) {
+        p.setPen(theme.board.question);
+        p.drawText(bounds, Qt::AlignCenter | Qt::TextDontClip, QStringLiteral("?"));
+        return;
+    }
     p.save();
     p.setRenderHint(QPainter::Antialiasing);
     p.translate(bounds.topLeft());
@@ -123,6 +133,9 @@ void Art::draw(QPainter& p, Symbol symbol, const QRectF& bounds, const Theme& th
 }
 
 QIcon Art::icon(Symbol symbol, const Theme& theme) {
+    const auto image = theme.artwork.constFind(symbol);
+    if (image != theme.artwork.constEnd())
+        return *image;
     QPixmap pixmap(128, 128);
     pixmap.fill(Qt::transparent);
     QPainter painter(&pixmap);
