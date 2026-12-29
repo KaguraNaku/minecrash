@@ -62,9 +62,16 @@ jobs:
             cmp "$RUNNER_TEMP/$catalog.qm" "build/release/$catalog.qm"
           done
 
+      - name: Build with the optional audio plugin
+        run: |
+          sudo apt-get install -y --no-install-recommends qt6-multimedia-dev
+          cmake --preset release -B build/ci-audio -DMINECRASH_BUILD_AUDIO=ON \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build/ci-audio --parallel 4
+
       - name: Analyze production C++ and reject changes to tracked files
         run: |
-          git ls-files -z -- '*.cpp' | xargs -0 -n 1 -P 2 clang-tidy-22 -p build/release \
+          git ls-files -z -- '*.cpp' | xargs -0 -n 1 -P 2 clang-tidy-22 -p build/ci-audio \
             --checks='-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,bugprone-use-after-move,bugprone-dangling-handle,performance-move-const-arg' \
             --warnings-as-errors='*' --quiet
           git diff --exit-code HEAD

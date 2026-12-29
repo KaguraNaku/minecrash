@@ -1,32 +1,11 @@
 #pragma once
 
 #include "gui/theme.h"
+#include "theme_file.h"
 #include <QHash>
 #include <QList>
 #include <QString>
 #include <expected>
-
-struct ThemeInfo {
-    QString id;
-    QString name;
-    QString author;
-    QString version;
-};
-
-struct ThemeError {
-    enum class Code {
-        NotFound,
-        ReadFailed,
-        InvalidJson,
-        InvalidField,
-        UnsupportedVersion,
-        DuplicateId
-    };
-
-    Code code;
-    QString file;
-    QString field;
-};
 
 class Themes {
 public:

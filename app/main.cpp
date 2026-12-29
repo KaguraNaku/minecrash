@@ -2,6 +2,7 @@
 #include "gui/art.h"
 #include "gui/window.h"
 #include "languages.h"
+#include "music.h"
 #include "themes.h"
 #include <QApplication>
 #include <QCommandLineParser>
@@ -12,45 +13,25 @@
 #include <stdexcept>
 
 namespace {
-void reportThemeError(const ThemeError& error) {
-    using enum ThemeError::Code;
-    auto log = qWarning();
-    switch (error.code) {
-    case NotFound:
-        log << "Theme not found";
-        break;
-    case ReadFailed:
-        log << "Cannot read theme (64 KiB maximum)";
-        break;
-    case InvalidJson:
-        log << "Invalid theme JSON";
-        break;
-    case InvalidField:
-        log << "Invalid theme field";
-        break;
-    case UnsupportedVersion:
-        log << "Unsupported theme format";
-        break;
-    case DuplicateId:
-        log << "Duplicate theme ID";
-        break;
-    }
-    if (!error.file.isEmpty())
-        log << error.file;
-    if (!error.field.isEmpty())
-        log << error.field;
-}
+struct Options {
+    QString theme;
+    QString music;
+};
 
-Theme startupTheme() {
+Options options() {
     QCommandLineParser parser;
-    const QCommandLineOption option(QStringLiteral("theme"), QStringLiteral("Use a theme by ID"),
-                                    QStringLiteral("id"));
-    parser.addOption(option);
+    const QCommandLineOption theme("theme", "Use a visual theme by ID", "id");
+    const QCommandLineOption music("music", "Select a music theme by ID or disable music with none",
+                                   "id");
+    parser.addOptions({theme, music});
     if (!parser.parse(QCoreApplication::arguments())) {
         qWarning() << parser.errorText();
         return {};
     }
-    const auto id = parser.value(option);
+    return {parser.value(theme), parser.value(music)};
+}
+
+Theme startupTheme(const QString& id) {
     if (id.isEmpty())
         return {};
 
@@ -69,7 +50,9 @@ Theme startupTheme() {
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     Languages languages;
-    const Theme theme = startupTheme();
+    const auto args = options();
+    const Theme theme = startupTheme(args.theme);
+    Music music(args.music);
     QApplication::setStyle(theme.window.baseStyle);
     QApplication::setWindowIcon(Art::icon(Art::Symbol::Logo, theme));
 
@@ -86,6 +69,7 @@ int main(int argc, char* argv[]) {
 
     const auto restart = [&] {
         clock.stop();
+        music.resetRound();
         for (;;) {
             try {
                 game.start();
@@ -141,6 +125,17 @@ int main(int argc, char* argv[]) {
         const auto cell = board.getCellstate(index);
         const auto revealed = board.getRevealedCount() - previousRevealed;
         const int revealedHere = cell != previousCell && cell == Cellstate::Revealed ? 1 : 0;
+        // One input produces at most one sound, even on a flood or a chord.
+        if (music.enabled() && previousState == GameState::Active) {
+            if (state == GameState::Lost || revealed == 0) {
+                music.play({MusicEvent::Kind::Click});
+            } else if (action == Action::MiddleClick) {
+                music.play({MusicEvent::Kind::Chord});
+            } else {
+                const auto number = board.getNeighbors(index).first;
+                music.play({number ? MusicEvent::Kind::Number : MusicEvent::Kind::Zero, number});
+            }
+        }
         if (state != previousState || revealed != revealedHere)
             window.refreshBoard(index);
         else if (cell != previousCell)
