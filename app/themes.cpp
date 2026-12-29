@@ -1,11 +1,5 @@
 #include "themes.h"
-#include <QCoreApplication>
-#include <QDir>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
 #include <QJsonObject>
-#include <QStandardPaths>
 #include <algorithm>
 #include <charconv>
 #include <initializer_list>
@@ -13,7 +7,7 @@
 
 namespace {
 using Code = ThemeError::Code;
-const ThemeInfo builtIn{QStringLiteral("default"), QStringLiteral("Default"), {}, {}};
+const ThemeInfo builtIn{QStringLiteral("default"), QStringLiteral("Default"), {}, {}, {}};
 
 struct ParsedTheme {
     ThemeInfo info;
@@ -152,53 +146,12 @@ std::optional<QString> readPalette(const QJsonObject& object, Theme& theme) {
 }
 
 std::expected<ParsedTheme, ThemeError> readTheme(const QString& path) {
-    const auto fail = [&](Code code, const QString& field = {}) {
-        return std::unexpected(ThemeError{code, path, field});
-    };
-    const QFileInfo info(path);
-    if (!info.exists())
-        return fail(Code::NotFound);
-    QFile file(path);
-    if (!info.isFile() || !file.open(QIODevice::ReadOnly))
-        return fail(Code::ReadFailed);
-
-    // Bound the memory used while inspecting each color-only manifest.
-    constexpr qint64 maxBytes = 64 * 1024;
-    const auto data = file.read(maxBytes + 1);
-    if (file.error() != QFileDevice::NoError || data.size() > maxBytes)
-        return fail(Code::ReadFailed);
-    const auto document = QJsonDocument::fromJson(data);
-    if (document.isNull())
-        return fail(Code::InvalidJson);
-    if (!document.isObject())
-        return fail(Code::InvalidField, "$");
-
-    auto object = document.object();
-    const auto format = object.take("formatVersion");
-    if (format.toInt() <= 0)
-        return fail(Code::InvalidField, "formatVersion");
-    if (format.toInt() != 1)
-        return fail(Code::UnsupportedVersion, "formatVersion");
-
-    ParsedTheme parsed;
-    auto& meta = parsed.info;
-    meta.id = object.take("id").toString().trimmed();
-    meta.name = object.take("name").toString().trimmed();
-    if (meta.id.isEmpty())
-        return fail(Code::InvalidField, "id");
-    if (meta.name.isEmpty())
-        return fail(Code::InvalidField, "name");
-    const auto author = object.take("author");
-    const auto version = object.take("version");
-    if (!author.isUndefined() && !author.isString())
-        return fail(Code::InvalidField, "author");
-    if (!version.isUndefined() && !version.isString())
-        return fail(Code::InvalidField, "version");
-    meta.author = author.toString();
-    meta.version = version.toString();
-
-    if (const auto field = readPalette(object, parsed.theme))
-        return fail(Code::InvalidField, *field);
+    const auto file = readThemeFile(path);
+    if (!file)
+        return std::unexpected(file.error());
+    ParsedTheme parsed{file->info, {}};
+    if (const auto field = readPalette(file->settings, parsed.theme))
+        return std::unexpected(ThemeError{Code::InvalidField, path, *field});
     return parsed;
 }
 } // namespace
@@ -211,30 +164,20 @@ QList<ThemeError> Themes::refresh() {
     QList<ThemeError> errors;
 
     // The first valid definition wins. Prefer user themes over portable copies.
-    const auto discover = [&](const QDir& root) {
-        const auto entries = root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
-        for (const auto& entry : entries) {
-            const auto path = root.filePath(entry + "/theme.json");
-            if (!QFileInfo::exists(path))
-                continue;
-            const auto parsed = readTheme(path);
-            if (!parsed) {
-                errors.append(parsed.error());
-                continue;
-            }
-            const auto& meta = parsed->info;
-            if (meta.id == builtIn.id || paths_.contains(meta.id)) {
-                errors.append({Code::DuplicateId, path, "id"});
-                continue;
-            }
-            choices_.append(meta);
-            paths_.insert(meta.id, path);
+    for (const auto& path : themeFiles("themes")) {
+        const auto parsed = readTheme(path);
+        if (!parsed) {
+            errors.append(parsed.error());
+            continue;
         }
-    };
-    const auto data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-    if (!data.isEmpty())
-        discover(QDir(data + "/minecrash/themes"));
-    discover(QDir(QCoreApplication::applicationDirPath() + "/themes"));
+        const auto& meta = parsed->info;
+        if (meta.id == builtIn.id || paths_.contains(meta.id)) {
+            errors.append({Code::DuplicateId, path, "id"});
+            continue;
+        }
+        choices_.append(meta);
+        paths_.insert(meta.id, path);
+    }
     return errors;
 }
 

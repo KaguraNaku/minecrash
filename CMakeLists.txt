@@ -6,6 +6,8 @@ find_package(Qt6 6.2 REQUIRED COMPONENTS Widgets LinguistTools)
 option(MINESWEEPER_USE_QT_PCH "Precompile common Qt headers for the GUI" OFF)
 option(MINESWEEPER_USE_CCACHE "Use ccache when available" OFF)
 
+option(MINECRASH_BUILD_AUDIO "Build the optional music plugin and Solfège theme" OFF)
+
 set(CMAKE_AUTOMOC ON)
 qt_add_executable(minesweeper WIN32 MACOSX_BUNDLE
     board.cpp
@@ -14,6 +16,11 @@ qt_add_executable(minesweeper WIN32 MACOSX_BUNDLE
     app/custom_board.h
     app/languages.cpp
     app/languages.h
+    app/music.cpp
+    app/music.h
+    app/music_engine.h
+    app/theme_file.cpp
+    app/theme_file.h
     app/themes.cpp
     app/themes.h
     gui/art.cpp
@@ -72,4 +79,23 @@ set_target_properties(minesweeper PROPERTIES
     CXX_EXTENSIONS OFF
 )
 
+# Even a minimal installation can load the optional plugin later.
+target_compile_definitions(minesweeper PRIVATE
+    MINECRASH_AUDIO_FILE="minecrash_audio${CMAKE_SHARED_LIBRARY_SUFFIX}"
+)
+if(UNIX AND NOT APPLE)
+    include(GNUInstallDirs)
+    file(RELATIVE_PATH plugin_dir "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}/minecrash")
+    file(RELATIVE_PATH data_dir "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_DATADIR}/minecrash")
+    target_compile_definitions(minesweeper PRIVATE
+        MINECRASH_PLUGIN_DIR="${plugin_dir}"
+        MINECRASH_DATA_DIR="${data_dir}"
+    )
+endif()
+
+if(MINECRASH_BUILD_AUDIO)
+    add_subdirectory(plugins/audio)
+    add_dependencies(minesweeper minecrash_audio)
+    include(packaging/themes.cmake)
+endif()
 include(packaging/install.cmake)
