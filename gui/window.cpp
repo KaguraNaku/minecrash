@@ -1,5 +1,6 @@
 #include "window.h"
 #include "app/languages.h"
+#include "app/theme_file.h"
 #include "art.h"
 #include "minefield.h"
 #include "theme.h"
@@ -28,10 +29,16 @@ namespace {
 constexpr QSize frameSpace(62, 224);
 constexpr QSize compactSize(458, 380);
 
-QLabel* image(Art::Symbol symbol, int side, const Theme& theme) {
-    auto* label = new QLabel;
-    label->setPixmap(Art::icon(symbol, theme).pixmap(QSize(side, side)));
-    return label;
+QString themeName(const ThemeInfo& choice) {
+    // Make names from the bundled manifests visible to lupdate. Other packs supply their own.
+    for (const auto* name :
+         {QT_TRANSLATE_NOOP("ThemeNames", "Default"), QT_TRANSLATE_NOOP("ThemeNames", "Christmas"),
+          QT_TRANSLATE_NOOP("ThemeNames", "Solfège"),
+          QT_TRANSLATE_NOOP("ThemeNames", "Jingle, Bells")}) {
+        if (choice.name == QString::fromUtf8(name))
+            return QCoreApplication::translate("ThemeNames", name);
+    }
+    return choice.name.simplified();
 }
 
 QPushButton* button(const QString& text, const QString& name) {
@@ -83,11 +90,12 @@ QSpinBox* addNumber(QFormLayout& form, const QString& label) {
 Window::Window(const Minesweeper& game, const Languages& languages, const Theme& theme)
     : game_(game), theme_(theme), systemLanguageName_(languages.systemLanguageName()),
       content_(new QWidget), field_(new Minefield(game, theme)), scroll_(new QScrollArea),
-      levels_(new QButtonGroup(this)), title_(new QLabel), dimensions_(new QLabel),
-      remaining_(new QLabel), time_(new QLabel), status_(new QLabel), face_(button({}, "face")),
-      help_(button("?", "help")), language_(button({}, "language")), again_(button({}, "restart")) {
+      levels_(new QButtonGroup(this)), logo_(new QLabel), flag_(new QLabel), clock_(new QLabel),
+      title_(new QLabel), dimensions_(new QLabel), remaining_(new QLabel), time_(new QLabel),
+      status_(new QLabel), face_(button({}, "face")), help_(button("?", "help")),
+      themeButton_(button({}, "theme")), musicMenu_(new QMenu(themeButton_)),
+      language_(button({}, "language")), again_(button({}, "restart")) {
     setObjectName("window");
-    setStyleSheet(theme_.styleSheet());
     auto* outer = new QHBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->addWidget(content_);
@@ -97,7 +105,7 @@ Window::Window(const Minesweeper& game, const Languages& languages, const Theme&
 
     auto* header = new QHBoxLayout;
     header->setSpacing(10);
-    header->addWidget(image(Art::Symbol::Logo, 38, theme_));
+    header->addWidget(logo_);
     auto* brand = new QVBoxLayout;
     brand->setSpacing(0);
     title_->setObjectName("title");
@@ -120,6 +128,13 @@ Window::Window(const Minesweeper& game, const Languages& languages, const Theme&
     }
     connect(levels_, &QButtonGroup::idClicked, this, &Window::chooseDifficulty);
     header->addWidget(selector);
+    themeButton_->setFixedSize(34, 34);
+    themeButton_->setIconSize(QSize(22, 22));
+    auto* themeMenu = new QMenu(themeButton_);
+    connect(themeMenu, &QMenu::aboutToShow, this, &Window::themeMenuRequested);
+    themeButton_->setMenu(themeMenu);
+    new QShortcut(QKeySequence(Qt::ALT | Qt::Key_T), this, themeButton_, &QPushButton::showMenu);
+    header->addWidget(themeButton_);
     setupLanguageMenu(languages);
     header->addWidget(language_);
     help_->setFixedSize(34, 34);
@@ -139,7 +154,7 @@ Window::Window(const Minesweeper& game, const Languages& languages, const Theme&
         value->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     }
     auto* left = new QHBoxLayout;
-    left->addWidget(image(Art::Symbol::Flag, 27, theme_));
+    left->addWidget(flag_);
     left->addWidget(remaining_);
     left->addStretch();
     counters->addLayout(left, 1);
@@ -149,7 +164,7 @@ Window::Window(const Minesweeper& game, const Languages& languages, const Theme&
     counters->addWidget(face_);
     auto* right = new QHBoxLayout;
     right->addStretch();
-    right->addWidget(image(Art::Symbol::Clock, 24, theme_));
+    right->addWidget(clock_);
     right->addWidget(time_);
     counters->addLayout(right, 1);
     play->addLayout(counters);
@@ -164,7 +179,6 @@ Window::Window(const Minesweeper& game, const Languages& languages, const Theme&
     auto* footer = new QHBoxLayout;
     status_->setObjectName("status");
     footer->addWidget(status_, 1);
-    again_->setIcon(Art::icon(Art::Symbol::Restart, theme_));
     again_->setIconSize(QSize(18, 18));
     connect(again_, &QPushButton::clicked, this, &Window::restartRequested);
     footer->addWidget(again_);
@@ -176,12 +190,71 @@ Window::Window(const Minesweeper& game, const Languages& languages, const Theme&
     connect(field_, &Minefield::activated, this, &Window::cellActivated);
     connect(field_, &Minefield::cursorMoved, this,
             [this](QPoint center) { scroll_->ensureVisible(center.x(), center.y()); });
+    applyTheme();
+}
+
+void Window::applyTheme() {
+    setStyleSheet(theme_.styleSheet());
+    const auto logo = Art::icon(Art::Symbol::Logo, theme_);
+    QGuiApplication::setWindowIcon(logo);
+    logo_->setPixmap(logo.pixmap(38, 38));
+    flag_->setPixmap(Art::icon(Art::Symbol::Flag, theme_).pixmap(27, 27));
+    clock_->setPixmap(Art::icon(Art::Symbol::Clock, theme_).pixmap(24, 24));
+    themeButton_->setIcon(Art::icon(Art::Symbol::Palette, theme_));
+    language_->setIcon(Art::icon(Art::Symbol::Globe, theme_));
+    again_->setIcon(Art::icon(Art::Symbol::Restart, theme_));
     retranslate();
+    field_->update();
+}
+
+void Window::setThemeChoices(const QList<ThemeInfo>& themes, const QString& themeId,
+                             const QList<ThemeInfo>& music, const QString& musicPreference) {
+    auto* menu = themeButton_->menu();
+    menu->clear();
+    musicMenu_->clear();
+    const auto addChoice = [this](QMenu* target, QString name, const QString& id, bool checked,
+                                  void (Window::*request)(const QString&)) {
+        auto* action = target->addAction(name.replace('&', "&&"));
+        action->setCheckable(true);
+        action->setChecked(checked);
+        connect(action, &QAction::triggered, this, [this, request, id] {
+            (this->*request)(id);
+            field_->setFocus();
+        });
+    };
+    for (const auto& choice : themes)
+        addChoice(menu, themeName(choice), choice.id, choice.id == themeId,
+                  &Window::themeRequested);
+
+    if (music.isEmpty()) {
+        if (themes.size() == 1) {
+            menu->addSeparator();
+            menu->addAction(tr("More themes in Minecrash EXT"))->setEnabled(false);
+        }
+        return;
+    }
+    menu->addSeparator();
+    musicMenu_->setTitle(tr("Music"));
+    menu->addMenu(musicMenu_);
+    addChoice(musicMenu_, tr("Follow theme"), {}, musicPreference.isEmpty(),
+              &Window::musicRequested);
+    addChoice(musicMenu_, tr("Off"), "none", musicPreference == "none", &Window::musicRequested);
+    musicMenu_->addSeparator();
+    for (const auto& choice : music)
+        addChoice(musicMenu_, themeName(choice), choice.id, choice.id == musicPreference,
+                  &Window::musicRequested);
+}
+
+void Window::showThemeError() {
+    QMessageBox::warning(this, tr("Theme"), tr("Could not load the selected theme."));
+}
+
+void Window::showMusicError() {
+    QMessageBox::warning(this, tr("Music"), tr("Could not play the selected music."));
 }
 
 void Window::setupLanguageMenu(const Languages& languages) {
     language_->setFixedSize(34, 34);
-    language_->setIcon(Art::icon(Art::Symbol::Globe, theme_));
     language_->setIconSize(QSize(22, 22));
     auto* menu = new QMenu(language_);
     auto* group = new QActionGroup(menu);
@@ -217,6 +290,8 @@ void Window::retranslate() {
     levels_->button(static_cast<int>(Difficulty::Normal))->setText(tr("Normal"));
     levels_->button(static_cast<int>(Difficulty::Hard))->setText(tr("Hard"));
     levels_->button(static_cast<int>(Difficulty::Custom))->setText(tr("Custom"));
+    themeButton_->setToolTip(tr("Theme (Alt+T)"));
+    themeButton_->setAccessibleName(tr("Theme"));
     language_->setToolTip(tr("Language (Alt+L)"));
     language_->setAccessibleName(tr("Language"));
     //: %1 is the language the game will use, in that language's own script.
@@ -382,6 +457,7 @@ void Window::showHelp() {
                       "A misplaced flag can make you hit a mine.")));
     form->addRow(tr("Arrow keys"), new QLabel(tr("Move the cursor")));
     form->addRow(tr("Smiley / F2"), new QLabel(tr("Restart")));
+    form->addRow(QStringLiteral("Alt+T"), new QLabel(tr("Theme")));
     form->addRow(QStringLiteral("Alt+L"), new QLabel(tr("Language")));
     form->addRow(dialogActions(dialog, tr("Got it")));
     dialog.exec();

@@ -47,19 +47,24 @@ QString Theme::styleSheet() const {
     }
     QPushButton#level { background: transparent; padding: 5px 10px; }
     QPushButton#step { padding: 0; font-size: 18px; }
-    QPushButton#help, QPushButton#language { border-radius: 17px; padding: 0; font-size: 18px; }
-    QPushButton#language::menu-indicator { image: none; width: 0; height: 0; }
+    QPushButton#help, QPushButton#language, QPushButton#theme {
+        border-radius: 17px; padding: 0; font-size: 18px;
+    }
+    QPushButton#language::menu-indicator, QPushButton#theme::menu-indicator {
+        image: none; width: 0; height: 0;
+    }
     )")
                  .arg(window.button.name(), window.buttonText.name());
-    sheet +=
-        QStringLiteral(R"(
+    sheet += QStringLiteral(R"(
     QMenu { background: %1; border: 1px solid %2; padding: 5px; }
     QMenu::item { padding: 8px 22px 8px 32px; border-radius: 6px; }
     QMenu::item:selected { background: %3; }
     QMenu::item:checked { color: %4; font-weight: bold; }
+    QMenu::item:disabled { color: %5; }
     QMenu::separator { height: 1px; background: %2; margin: 4px 8px; }
     )")
-            .arg(window.panel.name(), window.border.name(), window.hover.name(), accent.name());
+                 .arg(window.panel.name(), window.border.name(), window.hover.name(), accent.name(),
+                      window.dimensions.name());
     sheet += QStringLiteral(R"(
     QPushButton#face { background: transparent; border-radius: 25px; padding: 0; }
     QPushButton:hover, QPushButton#level:hover, QPushButton#face:hover {

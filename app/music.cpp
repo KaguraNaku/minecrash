@@ -1,9 +1,9 @@
 #include "music.h"
-#include "theme_file.h"
 #include <QCoreApplication>
 #include <QDebug>
 #include <QFileInfo>
 #include <QPluginLoader>
+#include <QSet>
 #ifdef Q_OS_WIN
 #include <QDir>
 #include <QScopeGuard>
@@ -31,7 +31,33 @@ QString enginePath() {
 } // namespace
 
 Music::Music(const QString& requested, const QString& themeDefault) {
+    select(requested, themeDefault);
+}
+
+QList<ThemeInfo> Music::choices() const {
+    QList<ThemeInfo> result;
+    if (!enabled() && !QFileInfo::exists(enginePath()))
+        return result;
+
+    QSet<QString> seen{QStringLiteral("none")};
+    for (const auto& path : themeFiles("music")) {
+        const auto file = readThemeFile(path);
+        if (!file || seen.contains(file->info.id))
+            continue;
+        seen.insert(file->info.id);
+        result.append(file->info);
+    }
+    // Keep the Off action reachable even if EXT was removed during playback.
+    if (enabled() && !seen.contains(active_.id))
+        result.append(active_);
+    return result;
+}
+
+void Music::select(const QString& requested, const QString& themeDefault) {
     const auto& id = requested.isEmpty() ? themeDefault : requested;
+    if (enabled() && id == active_.id)
+        return;
+    clear();
     if (id.isEmpty() || id == "none")
         return;
 
@@ -76,18 +102,22 @@ Music::Music(const QString& requested, const QString& themeDefault) {
         auto* plugin = loader_->instance();
         if (!plugin) {
             qWarning() << "Cannot load the optional audio plugin:" << loader_->errorString();
+            clear();
             return;
         }
         auto* engine = qobject_cast<IMusicEngine*>(plugin);
         if (!engine) {
             qWarning() << "Incompatible audio plugin" << loader_->fileName();
+            clear();
             return;
         }
         QString error;
         if (!engine->load(file->settings, error)) {
             qWarning() << "Cannot use music theme" << path << error;
+            clear();
             return;
         }
+        active_ = file->info;
         engine_ = engine;
         return;
     }
@@ -95,11 +125,17 @@ Music::Music(const QString& requested, const QString& themeDefault) {
         qWarning() << "Music theme not found:" << id;
 }
 
-Music::~Music() {
+Music::~Music() { clear(); }
+
+void Music::clear() {
     if (engine_)
         engine_->stop();
-    if (loader_)
+    engine_ = nullptr;
+    active_ = {};
+    if (loader_) {
         loader_->unload();
+        loader_.reset();
+    }
 }
 
 void Music::play(MusicEvent event) {

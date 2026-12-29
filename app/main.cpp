@@ -1,9 +1,7 @@
+#include "appearance.h"
 #include "custom_board.h"
-#include "gui/art.h"
 #include "gui/window.h"
 #include "languages.h"
-#include "music.h"
-#include "themes.h"
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDebug>
@@ -30,36 +28,20 @@ Options options() {
     }
     return {parser.value(theme), parser.value(music)};
 }
-
-Theme startupTheme(const QString& id) {
-    if (id.isEmpty())
-        return {};
-
-    Themes themes;
-    for (const auto& error : themes.refresh())
-        reportThemeError(error);
-    const auto selected = themes.load(id);
-    if (selected)
-        return *selected;
-    reportThemeError(selected.error());
-    qWarning() << "Using the built-in theme instead of" << id;
-    return {};
-}
 } // namespace
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     Languages languages;
     const auto args = options();
-    const Theme theme = startupTheme(args.theme);
-    Music music(args.music, theme.musicId);
-    QApplication::setStyle(theme.window.baseStyle);
-    QApplication::setWindowIcon(Art::icon(Art::Symbol::Logo, theme));
+    Appearance appearance(args.theme, args.music);
+    auto& music = appearance.music();
+    QApplication::setStyle(appearance.theme().window.baseStyle);
 
     using Difficulty = Minesweeper::Difficulty;
     constexpr auto initial = Difficulty::Easy;
     Minesweeper game(initial);
-    Window window(game, languages, theme);
+    Window window(game, languages, appearance.theme());
 
     QElapsedTimer elapsed;
     QTimer clock;
@@ -97,6 +79,20 @@ int main(int argc, char* argv[]) {
 
     QObject::connect(&window, &Window::languageRequested, &window,
                      [&](const QString& id) { languages.select(id); });
+    QObject::connect(&window, &Window::themeMenuRequested, &window, [&] {
+        window.setThemeChoices(appearance.refreshThemes(), appearance.themeId(), music.choices(),
+                               appearance.musicPreference());
+    });
+    QObject::connect(&window, &Window::themeRequested, &window, [&](const QString& id) {
+        if (appearance.selectTheme(id))
+            window.applyTheme();
+        else
+            window.showThemeError();
+    });
+    QObject::connect(&window, &Window::musicRequested, &window, [&](const QString& id) {
+        if (!appearance.selectMusic(id))
+            window.showMusicError();
+    });
     QObject::connect(&window, &Window::restartRequested, &window, restart);
     QObject::connect(&window, &Window::difficultyRequested, &window, [&](Difficulty difficulty) {
         game = Minesweeper(difficulty);
