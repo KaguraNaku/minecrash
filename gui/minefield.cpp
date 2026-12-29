@@ -180,16 +180,21 @@ void Minefield::drawCell(QPainter& p, uint16_t index, const QRect& cell, bool do
         }
     } else {
         drawCover(p, tile, hover, down, style);
+        const auto mark = icon.translated(0, -cell.width() * 0.04);
         if (value == Cellstate::Flagged) {
-            Art::draw(p, Art::Symbol::Flag, icon.translated(0, -cell.width() * 0.04), theme_);
+            Art::draw(p, Art::Symbol::Flag, mark, theme_);
             if (state == GameState::Lost && !showMine) {
-                p.setPen(QPen(style.wrongFlag, cell.width() * 0.075, Qt::SolidLine, Qt::RoundCap));
-                p.drawLine(icon.topLeft(), icon.bottomRight());
-                p.drawLine(icon.topRight(), icon.bottomLeft());
+                const auto cross = [&](const QColor& color, qreal width) {
+                    p.setPen(QPen(color, cell.width() * width, Qt::SolidLine, Qt::RoundCap));
+                    p.drawLine(icon.topLeft(), icon.bottomRight());
+                    p.drawLine(icon.topRight(), icon.bottomLeft());
+                };
+                if (theme_.artwork.contains(Art::Symbol::Flag))
+                    cross(theme_.ink, 0.14);
+                cross(style.wrongFlag, 0.075);
             }
         } else if (value == Cellstate::Questioned) {
-            p.setPen(style.question);
-            p.drawText(cell.translated(0, -1), Qt::AlignCenter, QStringLiteral("?"));
+            Art::draw(p, Art::Symbol::Question, mark, theme_);
         }
     }
     if (!triggeredLoss && keyboard_ && hasFocus() && index == cursor_) {

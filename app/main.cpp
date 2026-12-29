@@ -52,7 +52,7 @@ int main(int argc, char* argv[]) {
     Languages languages;
     const auto args = options();
     const Theme theme = startupTheme(args.theme);
-    Music music(args.music);
+    Music music(args.music.isEmpty() ? theme.musicId : args.music);
     QApplication::setStyle(theme.window.baseStyle);
     QApplication::setWindowIcon(Art::icon(Art::Symbol::Logo, theme));
 

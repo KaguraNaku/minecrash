@@ -7,6 +7,7 @@ option(MINESWEEPER_USE_QT_PCH "Precompile common Qt headers for the GUI" OFF)
 option(MINESWEEPER_USE_CCACHE "Use ccache when available" OFF)
 
 option(MINECRASH_BUILD_AUDIO "Build the optional music plugin and Solfège theme" OFF)
+option(MINECRASH_BUILD_CHRISTMAS "Include the optional Christmas theme pack" OFF)
 
 set(CMAKE_AUTOMOC ON)
 qt_add_executable(minesweeper WIN32 MACOSX_BUNDLE
@@ -96,6 +97,9 @@ endif()
 if(MINECRASH_BUILD_AUDIO)
     add_subdirectory(plugins/audio)
     add_dependencies(minesweeper minecrash_audio)
+endif()
+
+if(MINECRASH_BUILD_AUDIO OR MINECRASH_BUILD_CHRISTMAS)
     include(packaging/themes.cmake)
 endif()
 include(packaging/install.cmake)

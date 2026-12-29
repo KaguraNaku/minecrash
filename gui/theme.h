@@ -1,12 +1,16 @@
 #pragma once
 
+#include "art.h"
 #include <QColor>
 #include <QFont>
+#include <QHash>
 #include <QString>
 #include <array>
 
 // A default-constructed theme contains the complete built-in appearance.
 struct Theme {
+    QString musicId;
+    QHash<Art::Symbol, QIcon> artwork;
     QColor accent{0x7ae5c6};
     QColor ink{0x14213b};
 

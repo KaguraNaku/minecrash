@@ -1,5 +1,9 @@
 #include "themes.h"
+#include <QDir>
+#include <QFileInfo>
+#include <QImageReader>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <algorithm>
 #include <charconv>
 #include <initializer_list>
@@ -145,13 +149,69 @@ std::optional<QString> readPalette(const QJsonObject& object, Theme& theme) {
     return invalid;
 }
 
-std::expected<ParsedTheme, ThemeError> readTheme(const QString& path) {
-    const auto file = readThemeFile(path);
+enum class ReadMode { Discover, Load };
+
+std::optional<QString> readArtwork(const QJsonObject& artwork, const QDir& dir, Theme& theme,
+                                   ReadMode mode) {
+    using enum Art::Symbol;
+    static const QHash<QString, Art::Symbol> symbols{
+        {"logo", Logo},   {"mine", Mine},           {"flag", Flag},   {"question", Question},
+        {"smile", Smile}, {"surprised", Surprised}, {"won", Won},     {"lost", Lost},
+        {"clock", Clock}, {"restart", Restart},     {"globe", Globe},
+    };
+    static const QRegularExpression filename(QStringLiteral(R"(\A[\w-]{1,64}\.png\z)"));
+    QHash<QString, QIcon> images;
+    for (auto it = artwork.constBegin(); it != artwork.constEnd(); ++it) {
+        const auto key = it.key();
+        const auto name = it.value().toString();
+        const auto field = "artwork." + key;
+        if (!symbols.contains(key) || !filename.match(name).hasMatch())
+            return field;
+        // Discovery should never decode every installed theme's images.
+        if (mode == ReadMode::Discover)
+            continue;
+        if (!images.contains(name)) {
+            const QFileInfo file(dir, name);
+            if (!file.isFile() || file.isSymLink() || file.size() > 512 * 1024)
+                return field;
+            QImageReader reader(file.filePath(), "png");
+            reader.setAutoDetectImageFormat(false);
+            const auto size = reader.size();
+            if (size.isEmpty() || size.width() != size.height() || size.width() > 256)
+                return field;
+            const auto image = reader.read();
+            if (image.isNull())
+                return field;
+            images.insert(name, QIcon(QPixmap::fromImage(image)));
+        }
+        theme.artwork.insert(symbols.value(key), images.value(name));
+    }
+    return std::nullopt;
+}
+
+std::expected<ParsedTheme, ThemeError> readTheme(const QString& path, ReadMode mode) {
+    auto file = readThemeFile(path);
     if (!file)
         return std::unexpected(file.error());
+
+    const auto invalid = [&](const QString& field) {
+        return std::unexpected(ThemeError{Code::InvalidField, path, field});
+    };
     ParsedTheme parsed{file->info, {}};
-    if (const auto field = readPalette(file->settings, parsed.theme))
-        return std::unexpected(ThemeError{Code::InvalidField, path, *field});
+    const auto music = file->settings.take("music");
+    if (!music.isUndefined() && music.toString().trimmed().isEmpty())
+        return invalid("music");
+    parsed.theme.musicId = music.toString().trimmed();
+
+    const auto artwork = file->settings.take("artwork");
+    if (!artwork.isUndefined()) {
+        if (!artwork.isObject())
+            return invalid("artwork");
+        if (auto field = readArtwork(artwork.toObject(), QFileInfo(path).dir(), parsed.theme, mode))
+            return invalid(*field);
+    }
+    if (auto field = readPalette(file->settings, parsed.theme))
+        return invalid(*field);
     return parsed;
 }
 } // namespace
@@ -165,7 +225,7 @@ QList<ThemeError> Themes::refresh() {
 
     // The first valid definition wins. Prefer user themes over portable copies.
     for (const auto& path : themeFiles("themes")) {
-        const auto parsed = readTheme(path);
+        const auto parsed = readTheme(path, ReadMode::Discover);
         if (!parsed) {
             errors.append(parsed.error());
             continue;
@@ -189,7 +249,7 @@ std::expected<Theme, ThemeError> Themes::load(const QString& id) const {
         return std::unexpected(ThemeError{Code::NotFound, {}, "id"});
 
     // A theme may have been edited or removed since the last refresh.
-    const auto parsed = readTheme(it.value());
+    const auto parsed = readTheme(it.value(), ReadMode::Load);
     if (!parsed)
         return std::unexpected(parsed.error());
     if (parsed->info.id != id)
