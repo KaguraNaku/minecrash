@@ -59,8 +59,10 @@ Music::Music(const QString& requested, const QString& themeDefault) {
         HMODULE audio = nullptr;
         if (QFileInfo::exists(runtime)) {
             const auto path = QDir::toNativeSeparators(runtime).toStdWString();
-            audio = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
-                                   LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+            audio = LoadLibraryExW(path.c_str(), nullptr,
+                                   LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+                                       LOAD_LIBRARY_SEARCH_APPLICATION_DIR |
+                                       LOAD_LIBRARY_SEARCH_SYSTEM32);
             if (!audio) {
                 qWarning() << "Cannot load EXT audio runtime:" << GetLastError();
                 return;
