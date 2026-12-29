@@ -2,10 +2,13 @@
 set -euo pipefail
 
 tools="$PWD/build/appimage-tools"
-appdir="$PWD/build/AppDir"
+work=${1:-$(mktemp -d "$PWD/build/appimage.XXXXXXXX")}
+appdir="$work/AppDir"
+ext="$work/extra/minecrash-ext"
 output="$PWD/dist/minecrash-linux-x86_64.AppImage"
 mkdir -p "$tools" "$PWD/dist"
-DESTDIR="$appdir" cmake --install build/release --prefix /usr --strip
+DESTDIR="$appdir" cmake --install build/packages --component Base --prefix /usr --strip
+cmake --install build/packages --component Ext --prefix "$work/extra" --strip
 
 # Pin both the release asset and its contents, including the embedded runtime.
 fetch_asset() {
@@ -44,6 +47,28 @@ done
 linuxdeploy-x86_64.AppImage --appdir "$appdir" --plugin qt
 test -x "$appdir/AppRun"
 test -f "$appdir/usr/plugins/platforms/libqxcb.so"
+test ! -e "$appdir/usr/lib/libQt6Multimedia.so.6"
+test ! -e "$appdir/usr/share/minecrash"
+
+# Deploy the audio library in an isolated copy. Only the additional runtime
+# libraries travel with the plugin, outside the read-only AppImage mount.
+full="$work/WithAudio"
+cp -a "$appdir" "$full"
+plugin="$ext/plugins/minecrash_audio.so"
+linuxdeploy-x86_64.AppImage --appdir "$full" --library "$plugin"
+for library in "$full"/usr/lib/*.so*; do
+    name=${library##*/}
+    if [[ -f "$library" && ! -e "$appdir/usr/lib/$name" && ! -e "$ext/plugins/$name" ]]; then
+        install -m 755 "$library" "$ext/plugins/$name"
+    fi
+done
+for library in "$ext"/plugins/*.so*; do
+    patchelf --set-rpath "\$ORIGIN" "$library"
+done
+test -s "$ext/plugins/libQt6Multimedia.so.6"
+test ! -e "$ext/plugins/libQt6Core.so.6"
+test -s "$ext/themes/christmas/theme.json"
+test -s "$ext/music/christmas/theme.json"
 
 # The desktop entry accepts SVG, but AppImage file managers need a raster icon.
 rsvg-convert -w 256 -h 256 "$appdir/minesweeper.svg" -o "$appdir/minesweeper.png"
@@ -68,3 +93,11 @@ done
 appimagetool-x86_64.AppImage --runtime-file "$tools/runtime-x86_64" "$appdir" "$output"
 test -s "$appdir/.DirIcon"
 test -x "$output"
+
+# Use the base runtime for shared dependencies and the plugin's RUNPATH for EXT.
+deps=$(LD_LIBRARY_PATH="$appdir/usr/lib" ldd "$plugin")
+printf '%s\n' "$deps"
+[[ $deps != *'not found'* ]]
+resolved=$(awk '$1 == "libQt6Multimedia.so.6" { print $3 }' <<< "$deps")
+[[ "$resolved" -ef "$ext/plugins/libQt6Multimedia.so.6" ]]
+tar -C "$work/extra" -czf "$PWD/dist/minecrash-ext-linux-x86_64.tar.gz" minecrash-ext

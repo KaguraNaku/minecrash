@@ -10,6 +10,20 @@
 
 using Code = ThemeError::Code;
 
+QString extensionDirectory() {
+    auto dir = QCoreApplication::applicationDirPath();
+#ifdef Q_OS_MACOS
+    dir += "/../../.."; // Leave the signed .app bundle intact.
+#elif defined(Q_OS_LINUX)
+    // Only trust AppImage's location when this process runs inside that mount.
+    const auto mount = qEnvironmentVariable("APPDIR");
+    const QFileInfo image(qEnvironmentVariable("APPIMAGE"));
+    if (!mount.isEmpty() && image.isAbsolute() && QDir(mount + "/usr/bin") == QDir(dir))
+        dir = image.absolutePath();
+#endif
+    return QDir::cleanPath(dir + "/minecrash-ext");
+}
+
 QStringList themeFiles(const QString& category) {
     QStringList files;
     const auto discover = [&](const QDir& root) {
@@ -24,6 +38,7 @@ QStringList themeFiles(const QString& category) {
     if (!data.isEmpty())
         discover(QDir(data + "/minecrash/" + category));
     const auto appDir = QCoreApplication::applicationDirPath();
+    discover(QDir(extensionDirectory() + '/' + category));
     discover(QDir(appDir + '/' + category));
 #ifdef Q_OS_MACOS
     discover(QDir(appDir + "/../Resources/" + category));

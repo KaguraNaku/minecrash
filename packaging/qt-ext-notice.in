@@ -1,0 +1,12 @@
+Minecrash EXT uses the Qt @Qt6Core_VERSION@ Multimedia shared library.
+Qt is copyright The Qt Company Ltd. and other contributors.
+
+See the accompanying Minecrash installation for the GNU LGPL version 3
+and GNU GPL version 3 license texts. You may replace the shared libraries
+with compatible modified versions.
+
+Qt Multimedia source for this version is available at
+https://download.qt.io/archive/qt/@Qt6Core_VERSION_MAJOR@.@Qt6Core_VERSION_MINOR@/@Qt6Core_VERSION@/submodules/qtmultimedia-everywhere-src-@Qt6Core_VERSION@.tar.xz
+
+For distribution-specific patches, consult the source packages supplied
+by the distributor of the Qt binaries.
